@@ -1,18 +1,34 @@
 # Dedicated multiplayer qualification
 
+## Private 0.2.0 on December 5
+
+The three independent game clients ran Java 8 and Forge 14.23.5.2860 in fresh RLCraft 2.9.3 profiles. Every client and server in the following trials used SHA-256 `6C88AAA2099CB31B831C58B2C5146627BE3C72F2088C8ADA2A2B0A2409E61799`. The product did not change during the investigation. [Selected console lines and log hashes](families-020.log) · [Original PNG index](release-020-frames.csv)
+
+The three players passed all 14 initial openings and post-close HUD checks, a full chunk unload and return, Nether travel and reconnect. Each of the 42 reconnected menus preserved its private book balance (2, 1 or 0). All 210 original HUD images matched. 209 model views were clear. RenderThree's single Rustic cabinet on dimension return was obscured by another avatar. The preceding trial on the identical product, player, fixture and stage supplies the clear gray cabinet frame (SHA-256 4D42E152D977F6EB28794C74A44B4B7119433E2D8771DDC25EEEBA765A529C45). The HUD matched on the first targeted frame after close at tick age zero in 39 cases and one in three. This assertion uses the actual rendered ray and HUD. The `opened` screenshots are separate, settled frames. On first approach, RenderTwo and RenderThree checked gold after RenderOne had opened that fixture. The padlock on the render row is attached and unlocked. Authorization when locked is independently tested in the [dedicated pack](../dedicated/release-020-2026-12-05.log).
+
+After flushing, stopping and restarting the same dedicated world and launching three fresh client JVMs, all 42 menus preserved their private balances. Both cabinet halves still matched and each of the 42 original restart PNGs showed the gray indicator and Opened HUD. The server saved and stopped normally. Restart rendezvous `VerifyFamilyRestart-20261205-193204-fb73885a`.
+
+In the completed Families trial, the client logs also reported task errors during the scripted disconnect and reconnect. RenderOne and RenderTwo had 38 and 46 errors in queued Minecraft and LLibrary handlers during teardown. RenderThree logged one Callable Horses error during login. None of those traces contained this mod's classes. All three sessions reconnected and passed their checks. Preserve the native connector failure from the earlier attempt separately. We have not established its root cause.
+
+To reproduce, use the archived pre-row world, the stock loopback server and the deployment hashes in the [checkpoint](../../../DEVELOPMENT_CHECKPOINT.md). After `lootrqa row`, run `qa/Run-MultiplayerProbe.ps1 -Phase Families` with the local launch paths, pinned JARs and digests. Flush and stop the server. Start a fresh JVM with the same save and run `-Phase VerifyFamilyRestart`. Do not reprovision the row. [Server setup](../../SERVER_SETUP.md) · [Windows launch parameters](../../../DEVELOPMENT_SETUP.md)
+
+The original captures are in the private QA `release-020/qualification-evidence.zip` under the paths recorded in the CSV. Extract them into a separate QA directory and review them using [the frame viewer](../../../tools/review_family_frames.py). The CSV records SHA-256 for each unmodified PNG, the player, fixture and stage. Counts show exact default RGB pixels inside the rectangle x=315–644, y=95–454. HUD comparison uses the text foreground (#E0E0E0) inside x=0–194, y=0–19 against the two visually reviewed RenderTwo trapped-chest reference frames. The capture column requires a matching HUD and screenshot log entry. Color counts supplement the visual inspection of the installed models and lock. The index keeps the obstructed frame and its clear supplementary view separate.
+
+## Earlier desktop and laptop sessions
+
 The dedicated server and three separate RLCraft 2.9.3 clients use a disposable world on loopback port 25583. RenderOne, RenderTwo and RenderThree are synthetic local test accounts. Each has its own game directory, network connection, inventory, camera and framebuffer. The candidate SHA-256 is `F67C7B9B2ACDDAEF5420FB74FA92FFBB4DBA54BD02EBC2CC6F4C9D845CCB1B0A`.
 
 ## Completed first session
 
 The clients held menus on the same chest simultaneously. All three initially had three diamonds in slot zero. RenderOne took one, RenderTwo took two and RenderThree took three. The recorded remaining counts were two, one and zero, respectively. RenderTwo and RenderThree still saw gold and the unopened label after RenderOne opened the chest. Each client saw gray after opening it. The players disconnected after traveling away. The original travel assertion used a vanilla client API that treats empty placeholder chunks as loaded. The expanded probe now checks the client chunk provider's actual loaded-chunk map.
 
-[RenderOne frames and log](three-players/RenderOne/) · [RenderTwo frames and log](three-players/RenderTwo/) · [RenderThree frames and log](three-players/RenderThree/)
+[RenderOne log](three-players/RenderOne/) · [RenderTwo log](three-players/RenderTwo/) · [RenderThree log](three-players/RenderThree/)
 
-RenderTwo's first frame after teleport shows the gold overlay before the native chest body and nearby terrain are visible. A later frame from that same client shows the underlying chest with its lid raised, its gold indicator and the unopened HUD while RenderOne holds the menu. The first frame leaves scene rendering immediately after teleport unresolved. [First arrival](three-players/RenderTwo/RenderTwo-unopened.png) · [Other player holding the menu](three-players/RenderTwo/RenderTwo-other-player-opened.png)
+RenderTwo's first frame after teleport shows the gold overlay before the native chest body and nearby terrain are visible. A later frame from that same client shows the underlying chest with its lid raised, its gold indicator and the unopened HUD while RenderOne holds the menu. The first frame leaves scene rendering immediately after teleport unresolved. Both frames are preserved at their original `qa/evidence/network/three-players/RenderTwo/` paths in the private QA archive.
 
-## Handoff state
+## Historical handoff state
 
-The expanded client probe was compiled and staged. The fourteen-family connected-client sweep was never launched. Per-family inventory balances after restart, appearance after chunk return, cross-dimension synchronization and reconnect captures remain **UNVERIFIED** for that sweep. The retained first-session captures document the original diamond fixture. No test client remains connected.
+At the first handoff, the expanded client probe was compiled and staged. The fourteen-family connected-client sweep and restart were pending at that point. The completed December 5 trials are recorded above. The retained first-session captures document the original diamond fixture.
 
 ## Starting on another Windows desktop
 
@@ -82,6 +98,16 @@ The restart pass checks the previously opened state and private remainder in eve
 
 With Pillow 10.1 or newer, `tools/review_family_frames.py --families <RenderOne-profile> <RenderTwo-profile> <RenderThree-profile> --output <review-directory>` creates a contact sheet for each fixture and a CSV index. Pass `--restart` with the three restart profiles to include that phase. Partial runs still produce the sheets and index, with missing or unreadable frames marked and a nonzero exit status.
 
+### Focused Quark spruce test
+
+Use a newly staged client and an isolated row whose spruce chest at (100, 160, 72) has never been opened by the selected account. Grant operator to the exact case-sensitive offline player name after its first login, or verify that the server's operator entry already matches that player's saved UUID. The account needs the server's teleport and creative-mode commands.
+
+With the individual launcher, pass the usual profile, install, Java, candidate and probe paths and hashes, a new rendezvous directory, and `-Player SpruceWitness` for the centered view. For RenderTwo's original near-edge camera, use `-Player RenderTwo -FocusSpruce` against a separately provisioned copy of the pre-row world. Each run checks the unopened HUD, opens the real 27-slot private menu, withdraws two books, verifies an empty cursor and one remaining book, and checks the first on-target rendered frame after close. It also checks the settled HUD and crosses the native targeting edge on foot without opening again. Compare the screenshots and corresponding render rays in `logs/latest.log`. This case records supplemental frames separately from the original three-player Families run.
+
 ## Transfer contents
+
+The integrated lifecycle test runs two RLCraft JVMs in succession using one newly staged profile. Pass `-IntegratedServerProbe <reobfuscated server-probe JAR>` to the individual launcher with its normal paths and artifact pins. It creates a new single-player world, verifies five private fixtures, quits, then opens the same save and rechecks the private slots and the ordinary control chest. Use the saved starter's recorded coordinates for the arrival test. On the individual launcher, `-ArrivalWorld <stopped lifecycle world> -ArrivalPosition 607,4,-970 -ArrivalCases starter` clones the exact December 3 world and checks the first focused frame and normal click. Select `moving` or `mimic` for their dedicated cases. With another generated world, supply its own observed coordinates.
+
+On a copy of the stopped dedicated world where RenderTwo still has one spruce book, use `-Player RenderTwo -Rendezvous <new directory> -VerifyOpenDisconnect` to test the open-window disconnect. An acknowledgement sent after the last-item pickup establishes server processing before the break. The second JVM uses the same account, then checks both inventories and the cursor. The first failed run's acknowledgement can also be passed to a fresh client through `-ResumeOpenDisconnect` with its original rendezvous. [Desktop observations and evidence](desktop-client-regressions.md)
 
 Carry the project source, this evidence directory, the original QA screenshots, and the documented test-only JARs with their hashes. To resume the exact saved state, privately transfer the stopped disposable server world and its synthetic playerdata according to the server handoff. The Windows client profiles, launcher account files, private CurseForge metadata, loaded libraries, runtime DLLs, full logs, resource-pack caches and third-party mod JARs can be recreated from the receiving desktop's own installation. None are needed in source control.

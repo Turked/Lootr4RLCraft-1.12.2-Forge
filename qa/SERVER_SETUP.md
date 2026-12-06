@@ -36,6 +36,24 @@ An initial Minecraft launch may create `eula.txt` and exit. Review the applicabl
 
 Keep `logs/latest.log` and rollover logs alongside the exact JAR hashes. Three synthetic server actors qualify the server inventory path. Networked-client screenshots and actor sessions have separate evidence. [Dedicated evidence](evidence/dedicated/) · [Connected clients](evidence/network/three-players/)
 
+## Generated block enrollment regression
+
+Stage a separate stock server using the procedure above. In its own `server.properties`, set `level-name=EnrollmentRegression` and select an unused loopback port. Keep the documented seed and command block settings. Complete the EULA step for this disposable server before starting the test.
+
+```powershell
+python tools/run_enrollment_regression.py 'D:/jdk8/bin/java.exe' 'D:/qa/rlcraft-enrollment'
+```
+
+The runner requires a new world. It records pre-interaction registration for all 175 Ruins chests, samples private inventories, runs the eight Locks cases and RLArtifacts and physical interaction checks, flushes and stops the server, then starts it again to verify private contents. Retrieve `enrollment-before.log` and `enrollment-restart.log` from that directory. With the product's `debugLogging` enabled, `Confirmed enrollment` lines record the synchronous write and read-back time on first access to a newly registered chunk.
+
+## Locks, open-window logout and exploration load
+
+Use a separate disposable copy of the completed enrollment regression with its overworld, the documented seed, a rebuilt server probe and an unused loopback port. `lootrqa lock-breadth` checks twelve block fixtures including both halves of a double chest and a double cabinet. The probe compares each block with a solid lid obstruction before and after enrollment, uses real native keys and rings, and relocks a window while another actor is using it. `lootrqa lock-double` only exercises the vanilla double for a targeted rerun. The stock Locks configuration excludes `charm:bookshelf_chest` from placement. Its result explicitly identifies the existing native attachment supplied through the Locks API.
+
+`lootrqa logout-open` takes three named books onto an actor's cursor and invokes the server's ordinary disconnect handler while the private menu is open. A new actor instance reads the saved player file, receives the Forge login event and reopens its container. This tests the server handler. Connected transport and client UI tests have separate evidence.
+
+With debug logging enabled, run `lootrqa profile` and wait for `LOAD_RESULT`. Each of the four phases contains 1,200 complete server ticks. Between the two idle phases, three server actors emit real Forge chunk-watch events across 100 fresh terrain chunks and 400 revisits to the 25 dense Ruins chunks. The probe reports JVM heap, GC time, tick durations and compressed private chunk storage. The product's own debug messages provide the number of view dispatches and indicator entries during each phase. The encoded view payload uses 16 header bytes plus nine bytes per entry. These server-only measurements exclude TCP framing and incoming client traffic. Finish with `save-all flush` and `stop`. [Locks and disconnect evidence](evidence/dedicated/locks-breadth-2026-12-03.log) · [Load measurements](evidence/dedicated/exploration-load-2026-12-03.log)
+
 ## Abrupt process trial
 
 Use a separate destination with `--mode crash` and complete the EULA step before running the automation. For a fresh run without creating a world prematurely, place your own previously accepted `eula.txt` in the new directory. Run the helper from the project root.
@@ -56,7 +74,7 @@ The checked run reached `CRASH_PRIMED` and stopped gracefully while all three ta
 
 ## Optional Luckified environments
 
-For an independent full-pack test, stage another destination using `--mode luckified` and supply two separate `--addon` arguments pointing at `RLCraftLuckified-1.1.3.3.jar` and `00FermiumBooter-1.6.5.jar`. This mode preserves the stock pack mods. The observed full-pack setup failed during Phosphor's chunk mixin application before the server reached readiness. Stock qualification uses neither optional addition. [Luckified files](https://www.curseforge.com/minecraft/mc-mods/luckified/files/all) · [FermiumBooter files](https://www.curseforge.com/minecraft/mc-mods/fermiumbooter/files/all)
+For an independent full-pack test, stage another destination using `--mode luckified` and supply two separate `--addon` arguments pointing at `RLCraftLuckified-1.1.3.3.jar` and `00FermiumBooter-1.6.5.jar`. This mode preserves the stock pack mods. The observed full-pack setup failed during Phosphor's chunk mixin application before the server reached readiness. The failure also occurred with both optional additions present and the product and probe absent. For the passing setup, set `enable_phosphor` to `false` in `config/phosphor.json` of the separate optional test server before startup. Run `lootrqa luck` to prime the area and again after the native Locks pass. [0.2.0 results](evidence/dedicated/luckified-020-2026-12-05.log). Stock qualification uses neither optional addition. [Luckified files](https://www.curseforge.com/minecraft/mc-mods/luckified/files/all) · [FermiumBooter files](https://www.curseforge.com/minecraft/mc-mods/fermiumbooter/files/all)
 
 The `--mode minimal-luckified` diagnostic uses Forge, Baubles, RLArtifacts, both optional JARs, the product and the probe in a flat world. This profile and the full optional profile both default to port 25589 and world name `OptionalLuckWorld`; keep separate directories. After `Done`, run `lootrqa luck-prime`, wait for the native tick pass, then run `lootrqa luck`. Preserve the control-versus-managed result for the specific profile. This minimal diagnostic does not establish optional compatibility in the full pack.
 

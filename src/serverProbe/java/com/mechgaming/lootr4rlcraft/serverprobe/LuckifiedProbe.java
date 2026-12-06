@@ -100,6 +100,37 @@ final class LuckifiedProbe {
         }
     }
 
+    /** Exercise the same original guaranteed gear table with native per-open randomness in stock RLCraft. */
+    static void unseeded(WorldServer world, EntityPlayerMP[] actors) {
+        int varied = 0;
+        for (int i = 0; i < 10; i++) {
+            BlockPos pos = new BlockPos(-251 + 2 * (i % 5), 251, 219 + 2 * (i / 5));
+            require(world.isAirBlock(pos), "Occupied unseeded fixture site " + pos);
+            world.setBlockState(pos, Blocks.CHEST.getDefaultState(), 3);
+            TileEntityChest tile = (TileEntityChest) world.getTileEntity(pos);
+            tile.setLootTable(TABLE, 0L);
+            ContainerLoot.convert(world, pos, false);
+            java.util.Set<net.minecraft.nbt.NBTTagCompound> results = new java.util.HashSet<>();
+            for (EntityPlayerMP actor : actors) {
+                actor.setPosition(pos.getX() + 0.5, pos.getY(), pos.getZ() + 1);
+                require(ContainerLoot.open(actor, pos), "Unseeded private menu missing");
+                ItemStack original = sword(CompatibilityProbe.requirePrivate(actor)).copy();
+                require(original.getCount() == 1, "Wrong guaranteed item count");
+                results.add(original.serializeNBT());
+                actor.closeScreen();
+                require(ContainerLoot.open(actor, pos), "Unseeded menu did not reopen");
+                require(ItemStack.areItemStacksEqual(original, sword(CompatibilityProbe.requirePrivate(actor))),
+                        "Unseeded inventory rerolled on reopen");
+                actor.closeScreen();
+            }
+            if (results.size() > 1) varied++;
+        }
+        require(varied > 0, "No distinct enchantment results across ten independent trials");
+        LogManager.getLogger("lootr-server-probe").info(
+                "UNSEEDED PASS containers=10 actors={} variedGroups={} guaranteedOne=true repeatMatches=true",
+                actors.length, varied);
+    }
+
     private static void place(WorldServer world, BlockPos pos) {
         world.setBlockState(pos, Blocks.CHEST.getDefaultState(), 3);
         ((TileEntityChest) world.getTileEntity(pos)).setLootTable(TABLE, 42L);

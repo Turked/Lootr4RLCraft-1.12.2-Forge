@@ -1,0 +1,11 @@
+d10cc8f6d885d24c611cf133edf47fddbb1cbb35151f544d1fff5084542dd39c  Lootr4RLCraft-0.2.0-dev.jar
+014c0ef7c4c72c0406470b69bc8455ef275665e56aca3e275d33fa3b56697cea  LootrServerProbe-0.2.0-dev.jar
+6cd8cedf9ed80869ea4e920c15d59330076d5848ec1ae3731a56c07337a747d8  LootrRenderProbe-0.2.0-dev.jar
+Server replied after pickup: open menu, one cursor book, zero private books, player=28
+Rejoined with zero private books, 29 player books and empty cursor
+[07:24:58] [Server thread/INFO] [lootr-socket]: SOCKET_ARMED watching the spruce logout area
+[07:27:09] [Server thread/INFO] [lootr-socket]: SOCKET_ACK guarded=true held=28 cursor=1xitem.book@0 private=0 ok=true
+[07:27:10] [Server thread/INFO] [lootr-socket]: SOCKET_LOGOUT departure=1 held=29 cursor=1xtile.air@0 bookSpawns=0
+[07:28:59] [Server thread/INFO] [lootr-socket]: SOCKET_LOGIN recovered=true bookSpawns=0
+[07:29:07] [Server thread/INFO] [lootr-socket]: SOCKET_LOGOUT departure=2 held=29 cursor=1xtile.air@0 bookSpawns=0
+[07:29:07] [Server thread/INFO] [lootr-socket]: SOCKET_RESULT pass=true acknowledged=true settled=true restored=true departures=2 playerJoins=2 bookSpawns=0

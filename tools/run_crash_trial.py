@@ -14,7 +14,7 @@ def wait_for(process, log, offset, text, timeout=300):
         output = log.read().decode("utf-8", "replace")
         if text in output:
             return
-        if "Probe failed:" in output or process.poll() is not None:
+        if any(marker in output for marker in ("Probe failed:", "CART_TRAVEL FAIL", "CART_NATURAL FAIL")) or process.poll() is not None:
             raise RuntimeError(output[-3000:])
         time.sleep(0.25)
     raise TimeoutError(f"Timed out waiting for {text} in {log.name}")
@@ -27,7 +27,7 @@ def command(process, log, text, expected):
     wait_for(process, log, offset, expected)
 
 
-def run(java, directory, verify):
+def run(java, directory, verify, minecarts):
     filename = directory / ("crash-restart.log" if verify else "crash-before.log")
     if filename.exists():
         filename = directory / f"{filename.stem}-{time.time_ns()}.log"
@@ -38,11 +38,12 @@ def run(java, directory, verify):
         try:
             wait_for(process, log, 0, 'For help, type "help"')
             if verify:
-                command(process, log, "lootrqa crash-verify", "CRASH_RESULT passed=")
+                command(process, log, "lootrqa cart-verify" if minecarts else "lootrqa crash-verify",
+                        "CART_RESULT passed=" if minecarts else "CRASH_RESULT passed=")
                 process.stdin.write(b"stop\n")
                 process.stdin.flush()
                 process.wait(timeout=120)
-            else:
+            elif not minecarts:
                 command(process, log, "lootrqa crash-prime", "CRASH_PRIMED")
                 # Locks needs populated neighbors and a delayed tick, which can take longer on
                 # first pack startup. Baseline checks all three phases before writing any chest.
@@ -57,6 +58,11 @@ def run(java, directory, verify):
                             raise
                 command(process, log, "save-off", "Turned off world auto-saving")
                 command(process, log, "lootrqa crash-arm", "CRASH_ARMED")
+            else:
+                command(process, log, "lootrqa cart-baseline", "CART_BASELINE")
+                command(process, log, "save-off", "Turned off world auto-saving")
+                command(process, log, "lootrqa cart-arm", "CART_ARMED")
+            if not verify:
                 process.kill()
                 process.wait(timeout=30)
                 print(f"Terminated only the armed disposable JVM, PID {process.pid}, exit {process.returncode}", flush=True)
@@ -72,7 +78,7 @@ def run(java, directory, verify):
                     process.wait()
         log.seek(0)
         for line in log.read().decode("utf-8", "replace").splitlines():
-            if "[lootr-crash-probe]" in line:
+            if "[lootr-crash-probe]" in line or "[lootr-cart-probe]" in line:
                 print(line, flush=True)
     return filename
 
@@ -82,6 +88,7 @@ def main():
     parser.add_argument("java", type=Path)
     parser.add_argument("server", type=Path)
     parser.add_argument("--resume-setup", action="store_true", help="Resume a previously stopped, primed trial before baseline")
+    parser.add_argument("--minecarts", action="store_true", help="Test fixed and native-table carts, entity saves and the world ledger")
     args = parser.parse_args()
     directory = args.server.resolve()
     props = dict(line.split("=", 1) for line in (directory / "server.properties").read_text().splitlines()
@@ -91,11 +98,12 @@ def main():
     if (directory / "CrashTrial").exists():
         previous = directory / "crash-before.log"
         phase = directory / "CrashTrial/data/lootr-crash-phase.txt"
-        if not args.resume_setup or phase.exists() or not previous.is_file() or "CRASH_PRIMED" not in previous.read_text(errors="replace"):
+        if args.minecarts or not args.resume_setup or phase.exists() or not previous.is_file() or "CRASH_PRIMED" not in previous.read_text(errors="replace"):
             parser.error("Use a fresh disposable server directory, or resume a primed setup with no saved baseline")
-    run(args.java.resolve(), directory, False)
-    result = run(args.java.resolve(), directory, True)
-    if "CRASH_RESULT passed=3/3" not in result.read_text(errors="replace"):
+    run(args.java.resolve(), directory, False, args.minecarts)
+    result = run(args.java.resolve(), directory, True, args.minecarts)
+    expected = "CART_RESULT passed=3/3" if args.minecarts else "CRASH_RESULT passed=3/3"
+    if expected not in result.read_text(errors="replace"):
         raise SystemExit(1)
 
 

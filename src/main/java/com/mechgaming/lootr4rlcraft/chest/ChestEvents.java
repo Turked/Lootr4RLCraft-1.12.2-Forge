@@ -41,7 +41,7 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
 public final class ChestEvents implements IWorldGenerator {
     private final Map<Event, InstancedChestTile> pendingMimic = new IdentityHashMap<>();
-    private final DeferredChestRegistration deferred = new DeferredChestRegistration();
+    private final DeferredChestRegistration deferred = new DeferredChestRegistration(this::refreshWatchers);
     private final GenerationDiscovery discovery = new GenerationDiscovery(deferred::add);
 
     public void registerDiscovery() {
@@ -89,7 +89,21 @@ public final class ChestEvents implements IWorldGenerator {
         sendViews(viewer, chunk, false);
     }
 
-    public static void sendViews(EntityPlayerMP viewer, Chunk chunk, boolean includeEmpty) {
+    private void refreshWatchers(Chunk chunk) {
+        WorldServer world = (WorldServer) chunk.getWorld();
+        PlayerChunkMapEntry entry = world.getPlayerChunkMap().getEntry(chunk.x, chunk.z);
+        if (entry == null) return;
+        // A structure may add a pending chest after this chunk was sent. Its native placement
+        // must precede the preview so the client can bind it to the right tile immediately.
+        entry.update();
+        for (EntityPlayerMP viewer : entry.getWatchingPlayers()) {
+            if (world.getPlayerChunkMap().isPlayerWatchingChunk(viewer, chunk.x, chunk.z)) {
+                sendViews(viewer, chunk, true);
+            }
+        }
+    }
+
+    public void sendViews(EntityPlayerMP viewer, Chunk chunk, boolean includeEmpty) {
         Map<BlockPos, Boolean> views = new HashMap<>();
         Map<BlockPos, Boolean> neighboringViews = new HashMap<>();
         for (TileEntity tile : chunk.getTileEntityMap().values()) {
@@ -107,6 +121,7 @@ public final class ChestEvents implements IWorldGenerator {
                 }
             }
         }
+        deferred.collectViews(chunk, views);
         ContainerLoot.collectViews(viewer, chunk, views, neighboringViews);
         if (!views.isEmpty() || includeEmpty) {
             ChestViews.sendChunk(viewer, chunk.getPos(), views);
@@ -144,7 +159,7 @@ public final class ChestEvents implements IWorldGenerator {
             if (Settings.registerNewChests) {
                 deferred.tick(world);
             } else {
-                deferred.unload(world);
+                deferred.disable(world);
             }
         }
     }
@@ -154,6 +169,8 @@ public final class ChestEvents implements IWorldGenerator {
         if (Settings.registerNewChests && event.getWorld() instanceof WorldServer
                 && deferred.preparing((WorldServer) event.getWorld(), event.getPos())) {
             event.setUseBlock(Event.Result.DENY);
+            event.setCancellationResult(EnumActionResult.FAIL);
+            event.setCanceled(true);
             event.getEntityPlayer().sendStatusMessage(new TextComponentString("Lootr chest is waiting for Locks to finish generating."), true);
             return;
         }

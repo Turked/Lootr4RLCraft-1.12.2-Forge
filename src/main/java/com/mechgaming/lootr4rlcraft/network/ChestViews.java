@@ -26,7 +26,7 @@ public final class ChestViews {
 
     private ChestViews() {}
 
-    public static void register() {
+    public static void register(ChestEvents chests) {
         CHANNEL.registerMessage((message, context) -> {
             Lootr4RLCraft.proxy.acceptView(message, context);
             return null;
@@ -41,7 +41,7 @@ public final class ChestViews {
                 }
                 Chunk chunk = world.getChunkProvider().getLoadedChunk(message.chunkX, message.chunkZ);
                 if (chunk != null) {
-                    ChestEvents.sendViews(player, chunk, true);
+                    chests.sendViews(player, chunk, true);
                 }
             });
             return null;

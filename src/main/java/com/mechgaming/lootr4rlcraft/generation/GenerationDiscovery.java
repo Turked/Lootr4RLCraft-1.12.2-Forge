@@ -57,6 +57,9 @@ public final class GenerationDiscovery {
         }
         registered = true;
         MinecraftForge.EVENT_BUS.register(this);
+        if (Loader.isModLoaded("dldungeonsjbg")) {
+            MinecraftForge.TERRAIN_GEN_BUS.register(this);
+        }
         if (Loader.isModLoaded("reccomplex")) {
             try {
                 Class<?> events = Class.forName("ivorius.reccomplex.events.RCEventBus");
@@ -242,6 +245,15 @@ public final class GenerationDiscovery {
                             + field(event, "x") + ":" + field(event, "y") + ":" + field(event, "z") + ":" + field(event, "rotation");
                     structure((WorldServer) world, key, "atomicstryker.ruins.common.RuinTemplate",
                             (Boolean) field(event, "isPrePhase"), event.isCanceled());
+                }
+            } else if (type.equals("jaredbgreat.dldungeons.api.DLDEvent$PlaceDungeonBegin")
+                    || type.equals("jaredbgreat.dldungeons.api.DLDEvent$PlaceDungeonFinish")) {
+                // Weak and treasure chests have their own placement methods and omit the basic chest callback.
+                World world = (World) call(event, "getWorld");
+                if (world instanceof WorldServer) {
+                    String key = "dld:" + call(event, "getChunkX") + ":" + call(event, "getChunkZ");
+                    structure((WorldServer) world, key, "jaredbgreat.dldungeons.builder.Builder",
+                            type.endsWith("$PlaceDungeonBegin"), event.isCanceled());
                 }
             } else if (type.equals("jaredbgreat.dldungeons.api.DLDEvent$AfterChestTileEntity")) {
                 World world = (World) call(event, "getWorld");

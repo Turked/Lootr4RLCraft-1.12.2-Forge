@@ -1,11 +1,13 @@
 package com.mechgaming.lootr4rlcraft.loot;
 
+import com.mechgaming.lootr4rlcraft.container.GuardedChestContainer;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.common.util.Constants.NBT;
+import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.PlayerEvent;
 
@@ -49,6 +51,15 @@ public final class PlayerCheckpoints {
     @SubscribeEvent
     public void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.player instanceof EntityPlayerMP) restoreCursor((EntityPlayerMP) event.player);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.player.openContainer instanceof GuardedChestContainer) {
+            // PlayerList saves the player, then EntityPlayer.setDead closes the vanilla inventory
+            // before the private container. Settle its shared cursor before either step.
+            closeMenuCursor(event.player);
+        }
     }
 
     public static void restoreCursor(EntityPlayerMP player) {

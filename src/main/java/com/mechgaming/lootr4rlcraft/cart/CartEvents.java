@@ -6,6 +6,7 @@ import java.util.function.BiPredicate;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityMinecartChest;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumHand;
 import net.minecraft.world.WorldServer;
@@ -18,7 +19,7 @@ import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
 public final class CartEvents {
-    private static final String MARKER = "lootr4rlcraft:cart";
+    static final String MARKER = "lootr4rlcraft:cart";
     private final BiPredicate<WorldServer, Entity> generated;
 
     public CartEvents(BiPredicate<WorldServer, Entity> generated) { this.generated = generated; }
@@ -32,9 +33,10 @@ public final class CartEvents {
         if (!(event.getWorld() instanceof WorldServer) || event.getEntity().getClass() != EntityMinecartChest.class) return;
         WorldServer world = (WorldServer) event.getWorld();
         EntityMinecartChest cart = (EntityMinecartChest) event.getEntity();
-        if (CartRecords.get(world).contains(cart.getUniqueID())) {
-            // An entity restored from an older chunk save must not replay an already enrolled table.
-            cart.setLootTable(null, 0L);
+        CartRecords records = CartRecords.get(world);
+        boolean marked = managed(cart);
+        if (marked || records.contains(cart.getUniqueID())) {
+            records.restore(cart, marked);
             protect(cart);
         } else if (!managed(cart) && Settings.registerNewChests && Settings.blockAllowed("minecraft:chest_minecart", "cart")
                 && generated.test(world, cart) && (cart.getLootTable() != null || Settings.generatedFixedChests && !cart.isEmpty())) {
@@ -87,7 +89,9 @@ public final class CartEvents {
         CartRecords records = CartRecords.get(player.getServerWorld());
         if (!Settings.privateLootEnabled || player.isSpectator() || player instanceof FakePlayer || event.getHand() != EnumHand.MAIN_HAND
                 || !cart.isUsableByPlayer(player) || !records.contains(cart.getUniqueID())) return;
-        player.displayGUIChest(records.open(cart, player));
+        IInventory menu = records.open(cart, player);
+        if (menu == null) return;
+        player.displayGUIChest(menu);
         sync(player, cart);
         event.setCancellationResult(EnumActionResult.SUCCESS);
     }

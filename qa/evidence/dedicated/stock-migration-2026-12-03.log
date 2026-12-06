@@ -1,0 +1,20 @@
+Stock RLCraft 2.9.3, stock Phosphor, migration world initially created without either project JAR. Source snapshot BeforeLootrInstall. Stock-only shutdown emitted a FoamFix/CreativeCore transformer error after save-all flush. The next stock boot loaded the saved fixtures.
+Operator-conversion disabled on CE62AD92; watched chunk -14,15 completed native Locks pass.
+[08:36:28] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: Block minecraft:chest, tile net.minecraft.tileentity.TileEntityChest. Adapter native, 1 part(s). Contains fixed slots; use convert-fixed to give each player these starting contents.
+[08:36:28] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: Block minecraft:chest, tile net.minecraft.tileentity.TileEntityChest. Adapter native, 1 part(s). Retains native loot generation; use convert.
+[08:36:28] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: This operation is disabled by the server configuration.
+[08:36:28] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: This operation is disabled by the server configuration.
+Operator-conversion enabled after restart, same product: fixed/retained controls, wrong modes, explicit conversion and retries.
+[08:38:29] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: Block minecraft:chest, tile net.minecraft.tileentity.TileEntityChest. Adapter native, 1 part(s). Contains fixed slots; use convert-fixed to give each player these starting contents.
+[08:38:29] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: Block minecraft:chest, tile net.minecraft.tileentity.TileEntityChest. Adapter native, 1 part(s). Retains native loot generation; use convert.
+[08:38:29] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: The native loot source is gone. Use convert-fixed to preserve the current slots.
+[08:38:29] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: Use convert to preserve the native loot rules.
+[08:38:29] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: Converted 1 container part(s) at -218 241 252 to private lootr inventories.
+[08:38:29] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: Converted 1 container part(s) at -210 241 252 to private lootr inventories.
+[08:38:29] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: This inventory is already managed. Its private contents are preserved.
+[08:38:29] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: This inventory is already managed. Its private contents are preserved.
+After restart with EE807665; independent raw Anvil comparison against both earlier snapshots.
+PASS BeforeLootrInstall: all four native chests preserved, zero private groups
+PASS PolicyOff: all four native chests preserved, zero private groups
+PASS explicit conversion and restart: two unchanged native controls, two distinct stable groups {-218: 'ed829295-62bc-48b2-8abc-d91f09aebdfc', -210: '74089666-4bbc-44d8-a26b-f52a253b614d'}
+PASS fixed slot 3 retained all five named diamonds; unopened generated source retained table and seed 424242

@@ -9,7 +9,7 @@ import zlib
 from pathlib import Path
 
 
-def read_nbt(data):
+def read_nbt(data, *, keep_arrays=False):
     source = io.BytesIO(data)
 
     def unpack(fmt):
@@ -35,7 +35,13 @@ def read_nbt(data):
                 name = string()
                 compound[name] = payload(child)
         if kind in (7, 11, 12):
-            source.seek(unpack("i") * {7: 1, 11: 4, 12: 8}[kind], io.SEEK_CUR)
+            count = unpack("i")
+            if keep_arrays:
+                if kind == 7:
+                    return source.read(count)
+                return list(struct.unpack(">" + str(count) + {11: "i", 12: "q"}[kind],
+                                          source.read(count * {11: 4, 12: 8}[kind])))
+            source.seek(count * {7: 1, 11: 4, 12: 8}[kind], io.SEEK_CUR)
             return None
         raise ValueError(f"Unexpected NBT type {kind}")
 

@@ -1,0 +1,32 @@
+Actual dedicated RLCraft 2.9.3, Forge 14.23.5.2860, JDK 8u504, -Xms512M -Xmx3500M -XX:+UseG1GC, loopback port 25641. Three synthetic server players. Product debug logging enabled.
+One serial process per arm. SHA-256 input verification found byte-identical starting worlds/configuration and 179 identical common JAR files including the benchmark. The candidate adds the product JAR.
+World 978f0675ca55a09f98082bac7dd65afd6dadeef8e8828d04a4400ca19a77f1b1
+Configuration 34f3313890579b803950294bb75056adaa3bb97f008d5b7f3e52f11cc15ea207
+Product 2841f32143c501211b17721cadb0308966b0cdf13814a9cd2ad0072d4aa5486e
+Benchmark a57d88950dbdb93c44fe41f11488a8a289509df1e4d7dbf7e76d8e6a3074d2a1
+without-product
+[18:36:02] [Server thread/INFO] [lootr-load]: MATCHED_LOAD productInstalled=false
+[18:36:03] [Server thread/INFO] [lootr-load]: LOAD_BEGIN denseChunks=25 freshStart=239,170 compressedDensePrivateBytes=0 actors=3
+[18:36:03] [Server thread/INFO] [lootr-load]: LOAD_PHASE_BEGIN phase=idle-before heapUsedBytes=975879272 loadedChunks=628
+[18:37:02] [Server thread/INFO] [lootr-load]: LOAD_PHASE_END phase=idle-before ticks=1200 seconds=58.86 meanMS=3.70 p50MS=0.40 p95MS=16.26 p99MS=31.69 maxMS=185.60 serverThreadCpuMS=4234 gcMS=14 heapEndBytes=1200274520 heapPeakBytes=1427815528 loadedChunks=256 visits=0 watches=0 newlyGeneratedTargets=0
+[18:37:02] [Server thread/INFO] [lootr-load]: LOAD_PHASE_BEGIN phase=explore heapUsedBytes=1200274520 loadedChunks=256
+[18:38:02] [Server thread/INFO] [lootr-load]: LOAD_PHASE_END phase=explore ticks=1200 seconds=60.00 meanMS=1.28 p50MS=0.27 p95MS=11.06 p99MS=14.37 maxMS=78.83 serverThreadCpuMS=1437 gcMS=36 heapEndBytes=1089189728 heapPeakBytes=1435417280 loadedChunks=256 visits=100 watches=300 newlyGeneratedTargets=100
+[18:38:02] [Server thread/INFO] [lootr-load]: LOAD_PHASE_BEGIN phase=revisit heapUsedBytes=1089189728 loadedChunks=256
+[18:39:02] [Server thread/INFO] [lootr-load]: LOAD_PHASE_END phase=revisit ticks=1200 seconds=60.06 meanMS=0.42 p50MS=0.30 p95MS=0.43 p99MS=0.59 maxMS=66.66 serverThreadCpuMS=296 gcMS=0 heapEndBytes=1136835688 heapPeakBytes=1136835688 loadedChunks=256 visits=400 watches=1200 newlyGeneratedTargets=0
+[18:39:02] [Server thread/INFO] [lootr-load]: LOAD_PHASE_BEGIN phase=idle-after heapUsedBytes=1136835688 loadedChunks=256
+[18:40:02] [Server thread/INFO] [lootr-load]: LOAD_PHASE_END phase=idle-after ticks=1200 seconds=59.94 meanMS=0.29 p50MS=0.22 p95MS=0.29 p99MS=0.33 maxMS=64.43 serverThreadCpuMS=62 gcMS=0 heapEndBytes=1165673568 heapPeakBytes=1165673568 loadedChunks=256 visits=0 watches=0 newlyGeneratedTargets=0
+[18:40:02] [Server thread/INFO] [lootr-load]: LOAD_RESULT densePrivateBytesBefore=0 densePrivateBytesAfter=0 delta=0
+[18:40:02] [Server thread/INFO] [minecraft/DedicatedServer]: Saved the world
+with-product
+[18:40:49] [Server thread/INFO] [lootr-load]: MATCHED_LOAD productInstalled=true
+[18:40:49] [Server thread/INFO] [lootr-load]: LOAD_BEGIN denseChunks=25 freshStart=239,170 compressedDensePrivateBytes=58626 actors=3
+[18:40:49] [Server thread/INFO] [lootr-load]: LOAD_PHASE_BEGIN phase=idle-before heapUsedBytes=797628000 loadedChunks=628
+[18:41:48] [Server thread/INFO] [lootr-load]: LOAD_PHASE_END phase=idle-before ticks=1200 seconds=59.08 meanMS=2.97 p50MS=0.40 p95MS=11.27 p99MS=21.25 maxMS=170.04 serverThreadCpuMS=3109 gcMS=20 heapEndBytes=957771880 heapPeakBytes=1411562600 loadedChunks=256 visits=0 watches=0 newlyGeneratedTargets=0
+[18:41:48] [Server thread/INFO] [lootr-load]: LOAD_PHASE_BEGIN phase=explore heapUsedBytes=957771880 loadedChunks=256
+[18:42:48] [Server thread/INFO] [lootr-load]: LOAD_PHASE_END phase=explore ticks=1200 seconds=60.00 meanMS=1.33 p50MS=0.33 p95MS=11.21 p99MS=14.34 maxMS=78.07 serverThreadCpuMS=1593 gcMS=17 heapEndBytes=980376112 heapPeakBytes=1418096744 loadedChunks=256 visits=100 watches=300 newlyGeneratedTargets=100
+[18:42:48] [Server thread/INFO] [lootr-load]: LOAD_PHASE_BEGIN phase=revisit heapUsedBytes=980376112 loadedChunks=256
+[18:43:48] [Server thread/INFO] [lootr-load]: LOAD_PHASE_END phase=revisit ticks=1200 seconds=60.06 meanMS=0.56 p50MS=0.30 p95MS=0.84 p99MS=1.63 maxMS=73.32 serverThreadCpuMS=171 gcMS=0 heapEndBytes=1083202504 heapPeakBytes=1083076704 loadedChunks=256 visits=400 watches=1200 newlyGeneratedTargets=0
+[18:43:48] [Server thread/INFO] [lootr-load]: LOAD_PHASE_BEGIN phase=idle-after heapUsedBytes=1083202504 loadedChunks=256
+[18:44:48] [Server thread/INFO] [lootr-load]: LOAD_PHASE_END phase=idle-after ticks=1200 seconds=59.94 meanMS=0.29 p50MS=0.23 p95MS=0.28 p99MS=0.33 maxMS=64.57 serverThreadCpuMS=62 gcMS=0 heapEndBytes=1112436832 heapPeakBytes=1112436832 loadedChunks=256 visits=0 watches=0 newlyGeneratedTargets=0
+[18:44:48] [Server thread/INFO] [lootr-load]: LOAD_RESULT densePrivateBytesBefore=58626 densePrivateBytesAfter=58626 delta=0
+[18:44:49] [Server thread/INFO] [minecraft/DedicatedServer]: Saved the world

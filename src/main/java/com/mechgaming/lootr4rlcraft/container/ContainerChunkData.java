@@ -18,6 +18,7 @@ import net.minecraftforge.common.capabilities.ICapabilitySerializable;
 
 /** Private server data belongs to a chunk, whose capabilities are absent from vanilla chunk packets. */
 public final class ContainerChunkData {
+    static final String ENROLLMENT = "EnrollmentRevision";
     @CapabilityInject(ContainerChunkData.class)
     public static Capability<ContainerChunkData> CAPABILITY;
 
@@ -25,6 +26,7 @@ public final class ContainerChunkData {
     private final Map<UUID, ContainerLoot.Record> loaded = new HashMap<>();
     private final Set<UUID> unreadable = new HashSet<>();
     private boolean versionLogged;
+    private boolean enrollmentConfirmed;
     @Nullable
     private Chunk owner;
 
@@ -70,6 +72,7 @@ public final class ContainerChunkData {
         loaded.clear();
         unreadable.clear();
         versionLogged = false;
+        enrollmentConfirmed = false;
     }
 
     private void checkVersion() {
@@ -82,6 +85,21 @@ public final class ContainerChunkData {
         if (owner != null) {
             owner.markDirty();
         }
+    }
+
+    void enrollmentChanged() {
+        saved.setUniqueId(ENROLLMENT, UUID.randomUUID());
+        enrollmentConfirmed = false;
+        markDirty();
+    }
+
+    boolean confirmEnrollment() {
+        // An existing save from before enrollment revisions already supplied its private data and tile.
+        if (enrollmentConfirmed || !saved.hasUniqueId(ENROLLMENT)) {
+            return true;
+        }
+        enrollmentConfirmed = owner != null && EnrollmentSave.confirm(owner, saved);
+        return enrollmentConfirmed;
     }
 
     @Nullable

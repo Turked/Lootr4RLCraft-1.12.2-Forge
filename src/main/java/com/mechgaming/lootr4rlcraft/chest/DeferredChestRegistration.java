@@ -16,6 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.block.Block;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTBase;
@@ -34,11 +36,69 @@ final class DeferredChestRegistration {
     static final String MARKER = "lootr4rlcraft:pending_registration";
     private final Map<WorldServer, PendingWorld> worlds = new IdentityHashMap<>();
 
+    private final Consumer<Chunk> refresh;
+
+    DeferredChestRegistration(Consumer<Chunk> refresh) {
+        this.refresh = refresh;
+    }
+
+    void collectViews(Chunk chunk, Map<BlockPos, Boolean> views) {
+        WorldServer world = (WorldServer) chunk.getWorld();
+        PendingWorld pending = worlds.get(world);
+        if (!Settings.registerNewChests || pending == null) return;
+        for (BlockPos pos : chunk.getTileEntityMap().keySet()) {
+            if (eligibleView(world, pending, pos)) {
+                views.put(pos, false);
+                pending.advertised.add(pos);
+            }
+        }
+    }
+
+    private boolean eligibleView(WorldServer world, PendingWorld pending, BlockPos pos) {
+        if (!pending.chests.containsKey(pos)) return false;
+        return ContainerLoot.canPreviewGenerated(world, pos, part -> {
+            PendingChest source = pending.chests.get(part);
+            return source != null && source.matches(world, part);
+        });
+    }
+
+    private void retractInvalidViews(WorldServer world, PendingWorld pending) {
+        Set<ChunkPos> changed = new HashSet<>();
+        pending.advertised.removeIf(pos -> {
+            if (eligibleView(world, pending, pos)) return false;
+            // Successful enrollment already sent the viewer-specific state for the new record.
+            if (!world.isBlockLoaded(pos) || !ContainerLoot.isManaged(world.getTileEntity(pos))) {
+                changed.add(new ChunkPos(pos));
+            }
+            return true;
+        });
+        refreshLoaded(world, changed);
+    }
+
+    private void refreshLoaded(WorldServer world, Set<ChunkPos> changed) {
+        for (ChunkPos pos : changed) {
+            Chunk chunk = world.getChunkProvider().getLoadedChunk(pos.x, pos.z);
+            if (chunk != null) refresh.accept(chunk);
+        }
+    }
+
+    private static void collectPendingNeighbors(PendingWorld pending, BlockPos pos, Set<ChunkPos> changed) {
+        // Proving the second half can make an already watched first half eligible across a chunk border.
+        for (EnumFacing side : EnumFacing.Plane.HORIZONTAL) {
+            BlockPos neighbor = pos.offset(side);
+            if (pending.chests.containsKey(neighbor)
+                    && (neighbor.getX() >> 4 != pos.getX() >> 4 || neighbor.getZ() >> 4 != pos.getZ() >> 4)) {
+                changed.add(new ChunkPos(neighbor));
+            }
+        }
+    }
+
     void add(WorldServer world, Set<BlockPos> generated) {
         if (generated.isEmpty()) {
             return;
         }
         PendingWorld pending = worlds.computeIfAbsent(world, ignored -> new PendingWorld());
+        List<BlockPos> added = new ArrayList<>();
         boolean ready = false;
         for (BlockPos pos : generated) {
             TileEntity tile = world.isBlockLoaded(pos) ? world.getTileEntity(pos) : null;
@@ -57,6 +117,7 @@ final class DeferredChestRegistration {
                 original.markDirty();
                 pending.chests.put(pos.toImmutable(), new PendingChest(original, block, digest));
                 Chunk chunk = world.getChunkProvider().getLoadedChunk(pos.getX() >> 4, pos.getZ() >> 4);
+                added.add(pos.toImmutable());
                 ready |= chunk != null && LockAccess.worldgenReady(chunk, original);
                 Settings.debug("Observed generated {} at {} in dimension {}", block.getRegistryName(), pos,
                         world.provider.getDimension());
@@ -67,6 +128,13 @@ final class DeferredChestRegistration {
         } else if (ready) {
             flush(world, pending);
         }
+        Set<ChunkPos> changed = new HashSet<>();
+        for (BlockPos pos : added) {
+            if (!pending.chests.containsKey(pos)) continue;
+            changed.add(new ChunkPos(pos));
+            collectPendingNeighbors(pending, pos, changed);
+        }
+        refreshLoaded(world, changed);
         wake(world);
     }
 
@@ -79,6 +147,7 @@ final class DeferredChestRegistration {
         if (!candidate.matches(world, pos)) {
             pending.chests.remove(pos);
             clearMarker(candidate.original);
+            retractInvalidViews(world, pending);
             return false;
         }
         Chunk chunk = world.getChunkProvider().getLoadedChunk(pos.getX() >> 4, pos.getZ() >> 4);
@@ -94,7 +163,7 @@ final class DeferredChestRegistration {
             }
         }
         flush(world, pending);
-        return false;
+        return eligibleView(world, pending, pos);
     }
 
     void load(Chunk chunk) {
@@ -102,6 +171,7 @@ final class DeferredChestRegistration {
             return;
         }
         WorldServer world = (WorldServer) chunk.getWorld();
+        Set<ChunkPos> adjacent = new HashSet<>();
         for (TileEntity tile : chunk.getTileEntityMap().values()) {
             if (!tile.getTileData().hasKey(MARKER, NBT.TAG_COMPOUND)) {
                 continue;
@@ -123,7 +193,9 @@ final class DeferredChestRegistration {
             PendingWorld pending = worlds.computeIfAbsent(world, ignored -> new PendingWorld());
             pending.chests.put(tile.getPos().toImmutable(),
                     new PendingChest(tile, block, marker.getString("Fingerprint")));
+            collectPendingNeighbors(pending, tile.getPos(), adjacent);
         }
+        refreshLoaded(world, adjacent);
         wake(world);
     }
 
@@ -192,6 +264,7 @@ final class DeferredChestRegistration {
             }
         }
         pending.chests.entrySet().removeIf(entry -> ContainerLoot.isManaged(entry.getValue().original));
+        retractInvalidViews(world, pending);
         if (pending.chests.isEmpty()) {
             worlds.remove(world);
         }
@@ -216,9 +289,20 @@ final class DeferredChestRegistration {
         PendingWorld pending = worlds.get(world);
         if (pending != null) {
             pending.chests.keySet().removeIf(pos -> pos.getX() >> 4 == chunk.x && pos.getZ() >> 4 == chunk.z);
+            pending.advertised.removeIf(pos -> pos.getX() >> 4 == chunk.x && pos.getZ() >> 4 == chunk.z);
+            retractInvalidViews(world, pending);
             if (pending.chests.isEmpty()) {
                 worlds.remove(world);
             }
+        }
+    }
+
+    void disable(WorldServer world) {
+        PendingWorld pending = worlds.remove(world);
+        if (pending != null) {
+            Set<ChunkPos> changed = new HashSet<>();
+            for (BlockPos pos : pending.advertised) changed.add(new ChunkPos(pos));
+            refreshLoaded(world, changed);
         }
     }
 
@@ -277,6 +361,7 @@ final class DeferredChestRegistration {
 
     private static final class PendingWorld {
         private final Map<BlockPos, PendingChest> chests = new LinkedHashMap<>();
+        private final Set<BlockPos> advertised = new HashSet<>();
         private long nextAttempt = Long.MAX_VALUE;
         private long lastWakeDue = Long.MIN_VALUE;
     }

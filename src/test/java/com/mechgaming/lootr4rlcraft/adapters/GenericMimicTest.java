@@ -207,6 +207,7 @@ public final class GenericMimicTest {
         left.setInventorySlotContents(26, new ItemStack(Items.DIAMOND, 2));
         right.setInventorySlotContents(26, new ItemStack(Items.BOOK, 5));
         position(players[0], leftPos);
+        checkRefusedWithMissingDiskData(survivorChunk, players[0], leftPos);
         ContainerLoot.Interaction first = ContainerLoot.prepareInteraction(players[0], leftPos);
         check(first != null, "Double chest did not prepare its native Mimic decision");
         left.fillWithLoot(players[0]);
@@ -224,6 +225,7 @@ public final class GenericMimicTest {
         check(storage(survivorChunk).getCompoundTag("Containers").hasKey(id),
                 "The surviving record did not move into its own chunk storage");
         check(count(right, Items.BOOK) == 5, "Native replacement changed the surviving half's automation buffer");
+        checkRefusedWithMissingDiskData(survivorChunk, players[0], rightPos);
         IInventory remaining = open(players[0], rightPos, 27);
         check(count(remaining, Items.DIAMOND) == 3 && count(remaining, Items.BOOK) == 0,
                 "Surviving half lost its independent native table or exposed automation contents");
@@ -245,7 +247,7 @@ public final class GenericMimicTest {
         Field capabilities = Chunk.class.getDeclaredField("capabilities");
         capabilities.setAccessible(true);
         capabilities.set(survivorChunk, new CapabilityDispatcher(Collections.singletonMap(
-                new ResourceLocation("lootr4rlcraft", "containers"), reloaded)));
+                new ResourceLocation("lootr4rlcraft", "inventories"), reloaded)));
         CapabilityDispatcher oldAnchorStorage = originalChunk.getCapabilities();
         capabilities.set(originalChunk, null);
         try {
@@ -259,6 +261,24 @@ public final class GenericMimicTest {
         position(players[1], rightPos);
         check(ContainerLoot.prepareInteraction(players[1], rightPos) == null,
                 "The surviving half repeated an already completed Mimic decision");
+    }
+
+    /** Live capability resolution succeeds, but the test writer omits the durable enrollment key. */
+    private static void checkRefusedWithMissingDiskData(Chunk chunk, EntityPlayerMP player, BlockPos accessPos)
+            throws ReflectiveOperationException {
+        ContainerChunkData.Provider copy = ContainerChunkData.attach(chunk);
+        copy.deserializeNBT(storage(chunk));
+        Field field = Chunk.class.getDeclaredField("capabilities");
+        field.setAccessible(true);
+        CapabilityDispatcher original = chunk.getCapabilities();
+        field.set(chunk, new CapabilityDispatcher(Collections.singletonMap(
+                new ResourceLocation("lootr4rlcraft_test", "missing_enrollment"), copy)));
+        try {
+            check(!ContainerLoot.open(player, accessPos) && player.openContainer == player.inventoryContainer,
+                    "The player obtained a menu while a participating chunk's disk enrollment was stale");
+        } finally {
+            field.set(chunk, original);
+        }
     }
 
     private static TileEntityChest place(WorldServer world, BlockPos pos, ResourceLocation table) {
@@ -329,7 +349,7 @@ public final class GenericMimicTest {
         Field field = Chunk.class.getDeclaredField("capabilities");
         field.setAccessible(true);
         field.set(chunk, new CapabilityDispatcher(Collections.singletonMap(
-                new ResourceLocation("lootr4rlcraft", "containers"), ContainerChunkData.attach(chunk)), chunk.getCapabilities()));
+                new ResourceLocation("lootr4rlcraft", "inventories"), ContainerChunkData.attach(chunk)), chunk.getCapabilities()));
     }
 
     private static void check(boolean condition, String message) {

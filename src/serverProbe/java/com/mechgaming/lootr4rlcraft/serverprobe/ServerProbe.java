@@ -3,8 +3,6 @@ package com.mechgaming.lootr4rlcraft.serverprobe;
 import com.mechgaming.lootr4rlcraft.chest.LockAccess;
 import com.mechgaming.lootr4rlcraft.container.ContainerLoot;
 import com.mojang.authlib.GameProfile;
-import io.netty.channel.Channel;
-import io.netty.channel.embedded.EmbeddedChannel;
 import java.io.File;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -29,12 +27,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.network.EnumPacketDirection;
-import net.minecraft.network.NetHandlerPlayServer;
-import net.minecraft.network.NetworkManager;
-import net.minecraft.network.Packet;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.management.PlayerInteractionManager;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.util.EnumFacing;
@@ -42,7 +35,6 @@ import net.minecraft.util.EnumHand;
 import net.minecraft.util.NonNullList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentString;
-import net.minecraft.world.GameType;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
@@ -71,15 +63,20 @@ public final class ServerProbe {
     private int remoteWait;
     private int rowWait;
     private Path file;
+    private final ExplorationLoadProbe exploration = new ExplorationLoadProbe();
 
     @Mod.EventHandler
     public void starting(FMLServerStartingEvent event) {
         world = event.getServer().getWorld(0);
         file = world.getSaveHandler().getWorldDirectory().toPath().resolve("data/lootr-server-probe.dat");
         MinecraftForge.EVENT_BUS.register(this);
+        MinecraftForge.EVENT_BUS.register(exploration);
         NaturalTowerProbe natural = new NaturalTowerProbe(() -> actors()[0]);
         MinecraftForge.EVENT_BUS.register(natural);
         event.registerServerCommand(natural);
+        PackQualificationProbe.register(event, () -> actors()[0]);
+        event.registerServerCommand(new StockPolicyProbe(this::actors));
+        event.registerServerCommand(new TableParityProbe(this::actors));
         event.registerServerCommand(new CommandBase() {
             @Override public String getName() { return "lootrqa"; }
             @Override public String getUsage(ICommandSender sender) { return "lootrqa <generate|sample|verify|compat|physical|remote|status|luck-prime|luck>"; }
@@ -88,6 +85,20 @@ public final class ServerProbe {
                 if (sender != server || args.length != 1) throw new CommandException(getUsage(sender));
                 try {
                     switch (args[0]) {
+                        case "cart-travel": CartTravelProbe.run(world, actors()); break;
+                        case "cart-natural": NaturalCartProbe.begin(world, actors()); break;
+                        case "cart-baseline": case "cart-arm": case "cart-verify":
+                            CartRecoveryProbe.run(args[0], world, actors()); break;
+                        case "starter-status": StarterPendingProbe.status(world); break;
+                        case "starter-withdraw": StarterPendingProbe.withdraw(world, actors()); break;
+                        case "starter-withdraw-verify": StarterPendingProbe.verifyWithdrawal(world, actors()); break;
+                        case "starter-arm": StarterPendingProbe.arm(world, actors()); break;
+                        case "starter-verify": StarterPendingProbe.verify(world, actors()); break;
+                        case "profile": exploration.begin(world, actors()); break;
+                        case "logout-open": LogoutOpenProbe.run(world, ServerProbe.this::actors); break;
+                        case "socket-arm": SocketLogoutProbe.arm(); break;
+                        case "socket-report": SocketLogoutProbe.report(); break;
+                        case "lock-breadth": case "lock-double": LockBreadthProbe.run(world, actors(), "lock-double".equals(args[0])); break;
                         case "crash-prime": case "crash-baseline": case "crash-arm": case "crash-verify":
                             CrashRecoveryProbe.run(args[0], world, actors()); break;
                         case "generate": begin(); break;
@@ -96,6 +107,7 @@ public final class ServerProbe {
                         case "compat": case "physical": compat("physical".equals(args[0])); break;
                         case "luck-prime": LuckifiedProbe.prime(world, actors()[0]); break;
                         case "luck": LuckifiedProbe.run(world, actors()); break;
+                        case "unseeded": LuckifiedProbe.unseeded(world, actors()); break;
                         case "remote": prepareRemote(); break;
                         case "row":
                             RenderRow.watch(world, actors()[0]);
@@ -395,21 +407,7 @@ public final class ServerProbe {
     }
 
     private EntityPlayerMP[] actors() {
-        EntityPlayerMP[] result = new EntityPlayerMP[3];
-        for (int i = 0; i < result.length; i++) {
-            EntityPlayerMP actor = new EntityPlayerMP(world.getMinecraftServer(), world,
-                    new GameProfile(new UUID(0x1f55054d37734a01L, 900 + i), "LootrProbe" + i), new PlayerInteractionManager(world));
-            actor.interactionManager.setGameType(GameType.SURVIVAL);
-            NetworkManager network = new NetworkManager(EnumPacketDirection.SERVERBOUND) {
-                private final Channel loopback = new EmbeddedChannel();
-                @Override public Channel channel() { return loopback; }
-            };
-            new NetHandlerPlayServer(world.getMinecraftServer(), network, actor) {
-                @Override public void sendPacket(Packet<?> packet) { /* Server-side actors have no remote client. */ }
-            };
-            result[i] = actor;
-        }
-        return result;
+        return QaServerPlayers.create(world);
     }
 
     private static NBTTagCompound contents(IInventory inventory) {

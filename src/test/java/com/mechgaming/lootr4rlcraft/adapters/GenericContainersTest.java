@@ -427,7 +427,7 @@ public final class GenericContainersTest {
                 Field field = Chunk.class.getDeclaredField("capabilities");
                 field.setAccessible(true);
                 field.set(chunk, new CapabilityDispatcher(java.util.Collections.singletonMap(
-                        new ResourceLocation("lootr4rlcraft", "containers"), next), original));
+                        new ResourceLocation("lootr4rlcraft", "inventories"), next), original));
             } catch (ReflectiveOperationException error) {
                 throw new AssertionError("Could not attach isolated chunk storage", error);
             }

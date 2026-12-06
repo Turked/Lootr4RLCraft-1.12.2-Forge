@@ -10,9 +10,12 @@ import com.mechgaming.lootr4rlcraft.loot.ChestLootData;
 import com.mechgaming.lootr4rlcraft.network.ChestViews;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.Collections;
 import java.util.UUID;
+import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import net.minecraft.block.BlockChest;
 import net.minecraft.entity.player.EntityPlayer;
@@ -101,25 +104,35 @@ public final class ContainerLoot {
     }
 
     public static boolean registerGenerated(WorldServer world, BlockPos pos, Set<BlockPos> generated) {
-        List<TileEntity> tiles = originals(world, pos);
-        for (TileEntity tile : tiles) {
-            if (!generated.contains(tile.getPos())) {
-                return false;
-            }
-        }
-        if (!eligibleGenerated(world.getTileEntity(pos))) {
+        List<TileEntity> tiles = generatedParts(world, pos, generated::contains, true);
+        if (tiles.isEmpty()) return false;
+        register(world, tiles);
+        return true;
+    }
+
+    /** An unopened reservation can be advertised while Locks still needs the untouched physical source. */
+    public static boolean canPreviewGenerated(WorldServer world, BlockPos pos, Predicate<BlockPos> proven) {
+        try {
+            return !generatedParts(world, pos, proven, false).isEmpty();
+        } catch (IllegalArgumentException unavailable) {
             return false;
         }
+    }
+
+    private static List<TileEntity> generatedParts(WorldServer world, BlockPos pos, Predicate<BlockPos> proven,
+            boolean requireLocksReady) {
+        List<TileEntity> tiles = originals(world, pos, requireLocksReady);
+        for (TileEntity tile : tiles) {
+            if (!proven.test(tile.getPos())) return Collections.emptyList();
+        }
+        if (!eligibleGenerated(world.getTileEntity(pos))) return Collections.emptyList();
         if (!Settings.generatedFixedChests) {
             for (TileEntity tile : tiles) {
                 InventoryAdapter adapter = requireAdapter(tile);
-                if (!adapter.hasLootTable(tile) && !adapter.physical(tile).isEmpty()) {
-                    return false;
-                }
+                if (!adapter.hasLootTable(tile) && !adapter.physical(tile).isEmpty()) return Collections.emptyList();
             }
         }
-        register(world, tiles);
-        return true;
+        return tiles;
     }
 
     public static String inspect(WorldServer world, BlockPos pos) {
@@ -137,7 +150,7 @@ public final class ContainerLoot {
                             + record.size() + " private slots and an independent native automation buffer.");
         }
         try {
-            List<TileEntity> parts = originals(world, pos);
+            List<TileEntity> parts = originals(world, pos, true);
             boolean table = parts.stream().anyMatch(part -> requireAdapter(part).hasLootTable(part));
             return prefix + "Adapter " + requireAdapter(tile).id() + ", " + parts.size() + " part(s). "
                     + (table ? "Retains native loot generation; use convert."
@@ -148,7 +161,7 @@ public final class ContainerLoot {
     }
 
     public static String convert(WorldServer world, BlockPos pos, boolean fixed) {
-        List<TileEntity> tiles = originals(world, pos);
+        List<TileEntity> tiles = originals(world, pos, true);
         boolean table = tiles.stream().anyMatch(tile -> requireAdapter(tile).hasLootTable(tile));
         if (fixed == table) {
             throw new IllegalArgumentException(table ? "Use convert to preserve the native loot rules."
@@ -159,7 +172,7 @@ public final class ContainerLoot {
                 + pos.getZ() + " to private lootr inventories.";
     }
 
-    private static List<TileEntity> originals(WorldServer world, BlockPos pos) {
+    private static List<TileEntity> originals(WorldServer world, BlockPos pos, boolean requireLocksReady) {
         requireLoaded(world, pos);
         if (!world.getMinecraftServer().isCallingFromMinecraftThread()) {
             throw new IllegalArgumentException("Container conversion must run on the server thread.");
@@ -182,7 +195,7 @@ public final class ContainerLoot {
                 throw new IllegalArgumentException("The original container is unavailable or has changed.");
             }
             Chunk chunk = world.getChunkProvider().getLoadedChunk(tile.getPos().getX() >> 4, tile.getPos().getZ() >> 4);
-            if (!LockAccess.worldgenReady(chunk, tile)) {
+            if (requireLocksReady && !LockAccess.worldgenReady(chunk, tile)) {
                 throw new IllegalArgumentException("Locks is still preparing this chunk. Wait for native lock generation.");
             }
             if (busy(world, tile)) {
@@ -288,6 +301,9 @@ public final class ContainerLoot {
                 tile.getTileData().setTag(MARKER, marker);
                 tile.markDirty();
             }
+            for (TileEntity tile : tiles) {
+                data(world, tile.getPos()).enrollmentChanged();
+            }
         } catch (RuntimeException | LinkageError failure) {
             for (int index = 0; index < tiles.size(); index++) {
                 tiles.get(index).readFromNBT(backups.get(index));
@@ -299,20 +315,23 @@ public final class ContainerLoot {
         Record registered = data.get(id);
         Settings.debug("Registered container {} at {} in dimension {} with adapter {}, {} part(s)",
                 id, anchor, world.provider.getDimension(), requireAdapter(tiles.get(0)).id(), tiles.size());
+        Set<EntityPlayerMP> viewers = new LinkedHashSet<>();
         for (TileEntity tile : tiles) {
             PlayerChunkMapEntry watching = world.getPlayerChunkMap().getEntry(tile.getPos().getX() >> 4, tile.getPos().getZ() >> 4);
             if (watching != null) {
-                for (EntityPlayerMP viewer : watching.getWatchingPlayers()) {
-                    registered.sync(viewer);
-                }
+                // Placement can still be queued in vanilla's block-update batch. Deliver that batch
+                // first so the recipient binds the private view to the newly created native tile.
+                watching.update();
+                viewers.addAll(watching.getWatchingPlayers());
             }
         }
+        viewers.forEach(registered::sync);
     }
 
     public static boolean open(EntityPlayerMP player, BlockPos pos) {
         WorldServer world = player.getServerWorld();
         Record record = record(world, pos);
-        if (record == null || record.interacting || !record.canOpen(player)) {
+        if (record == null || record.interacting || !record.canOpen(player) || !record.confirmEnrollment(world)) {
             Settings.debug("Denied private open at {} for player {} (locked, busy or unavailable)", pos, player.getUniqueID());
             player.sendStatusMessage(new TextComponentString("This lootr inventory is unavailable or locked."), true);
             return false;
@@ -349,19 +368,20 @@ public final class ContainerLoot {
 
     public static boolean canOpen(EntityPlayerMP player, BlockPos pos) {
         Record record = record(player.getServerWorld(), pos);
-        return record != null && record.canOpen(player);
+        return record != null && record.canOpen(player) && record.confirmEnrollment(player.getServerWorld());
     }
 
     public static boolean canBreak(EntityPlayerMP player, BlockPos pos) {
         Record record = record(player.getServerWorld(), pos);
-        return record != null && record.authorized(player);
+        return record != null && record.authorized(player) && record.confirmEnrollment(player.getServerWorld());
     }
 
     @Nullable
     public static Interaction prepareInteraction(EntityPlayerMP player, BlockPos pos) {
         Record record = record(player.getServerWorld(), pos);
         if (record == null || !record.authorized(player) || record.interacting
-                || record.tag.getBoolean("MimicConsumed") || !Loader.isModLoaded("artifacts")) {
+                || record.tag.getBoolean("MimicConsumed") || !Loader.isModLoaded("artifacts")
+                || !record.confirmEnrollment(player.getServerWorld())) {
             return null;
         }
         WorldServer world = player.getServerWorld();
@@ -563,6 +583,15 @@ public final class ContainerLoot {
             return parts.stream().mapToInt(part -> part.loot.getSize()).sum();
         }
 
+        private boolean confirmEnrollment(WorldServer world) {
+            for (Part part : parts) {
+                if (!data(world, part.pos).confirmEnrollment()) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         private boolean opened(EntityPlayerMP player) {
             return parts.stream().allMatch(part -> part.loot.hasOpened(player));
         }
@@ -661,6 +690,9 @@ public final class ContainerLoot {
             }
             BlockPos previousAnchor = BlockPos.fromLong(record.tag.getLong("Anchor"));
             BlockPos nextAnchor = record.parts.get(0).pos;
+            for (Part remaining : record.parts) {
+                data(world, remaining.pos).enrollmentChanged();
+            }
             if (previousAnchor.equals(nextAnchor)) {
                 return;
             }

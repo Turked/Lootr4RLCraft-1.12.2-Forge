@@ -1,0 +1,18 @@
+Actual dedicated RLCraft 2.9.3, Forge 14.23.5.2860, candidate CE62AD9220FF4EF9D0B3F9874C0B44698975C7FA72723CD4D142B1D5501276D2, probe 49A6634AD039E86BB679E2FB90C4937501B22B22DE5686E9CF116D103D72B031; loopback port 25629; 3 server actors with no TCP peers.
+Source tools, instrumentation, and reproduction described in qa/SERVER_SETUP.md. Full unedited product and mod messages are in the disposable runtime locks-load-logout.log.
+Timing measures server tick START to END including the probe, across 1,200 ticks in each phase. Heap is used JVM heap with natural collection. Storage is the summed GZIP-serialized private chunk capability for 25 continuously sampled dense chunks.
+[13:41:59] [Server thread/INFO] [lootr-load]: LOAD_BEGIN denseChunks=25 freshStart=207,170 compressedDensePrivateBytes=58626 actors=3
+[13:41:59] [Server thread/INFO] [lootr-load]: LOAD_PHASE_BEGIN phase=idle-before heapUsedBytes=944009672 loadedChunks=637
+[13:42:57] [Server thread/INFO] [lootr-load]: LOAD_PHASE_END phase=idle-before ticks=1200 seconds=57.36 meanMS=3.16 p50MS=0.57 p95MS=12.85 p99MS=19.79 maxMS=180.49 serverThreadCpuMS=3218 gcMS=17 heapEndBytes=890826736 heapPeakBytes=1075010376 loadedChunks=256 visits=0 watches=0 newlyGeneratedTargets=0
+[13:42:57] [Server thread/INFO] [lootr-load]: LOAD_PHASE_BEGIN phase=explore heapUsedBytes=890826736 loadedChunks=256
+[13:43:57] [Server thread/INFO] [lootr-load]: LOAD_PHASE_END phase=explore ticks=1200 seconds=59.97 meanMS=1.58 p50MS=0.29 p95MS=12.43 p99MS=21.02 maxMS=93.99 serverThreadCpuMS=1578 gcMS=73 heapEndBytes=809971088 heapPeakBytes=1098869776 loadedChunks=256 visits=100 watches=300 newlyGeneratedTargets=100
+[13:43:57] [Server thread/INFO] [lootr-load]: LOAD_PHASE_BEGIN phase=revisit heapUsedBytes=809971088 loadedChunks=256
+[13:44:57] [Server thread/INFO] [lootr-load]: LOAD_PHASE_END phase=revisit ticks=1200 seconds=60.00 meanMS=0.50 p50MS=0.28 p95MS=0.73 p99MS=1.39 maxMS=65.84 serverThreadCpuMS=125 gcMS=0 heapEndBytes=905590280 heapPeakBytes=905590280 loadedChunks=256 visits=400 watches=1200 newlyGeneratedTargets=0
+[13:44:57] [Server thread/INFO] [lootr-load]: LOAD_PHASE_BEGIN phase=idle-after heapUsedBytes=905590280 loadedChunks=256
+[13:45:57] [Server thread/INFO] [lootr-load]: LOAD_PHASE_END phase=idle-after ticks=1200 seconds=60.00 meanMS=0.28 p50MS=0.22 p95MS=0.28 p99MS=0.37 maxMS=62.93 serverThreadCpuMS=62 gcMS=0 heapEndBytes=938951856 heapPeakBytes=938951856 loadedChunks=256 visits=0 watches=0 newlyGeneratedTargets=0
+[13:45:57] [Server thread/INFO] [lootr-load]: LOAD_RESULT densePrivateBytesBefore=58626 densePrivateBytesAfter=58626 delta=0
+DISPATCH phase=idle-before productViewMessages=0 indicatorEntries=0 viewPayloadBytes=0
+DISPATCH phase=explore productViewMessages=0 indicatorEntries=0 viewPayloadBytes=0
+DISPATCH phase=revisit productViewMessages=1200 indicatorEntries=9792 viewPayloadBytes=107328
+DISPATCH phase=idle-after productViewMessages=0 indicatorEntries=0 viewPayloadBytes=0
+Server dispatch counts derive from every product Sending indicator(s) log inside each phase. Payload is the product View encoder size (16-byte header and 9 bytes per indicator). These figures exclude Forge framing, transport compression, TCP retransmissions, and client-requested refreshes. No synthetic client is counted as a connected client.

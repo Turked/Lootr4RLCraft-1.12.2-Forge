@@ -168,7 +168,7 @@ final class CompatibilityProbe {
         LOG.info("COMPAT PASS {} pair={} locked denial, key, relock, native pick-menu pin sequence and private reopen", type, pair);
     }
 
-    private static Object addLock(WorldServer world, BlockPos pos, ItemStack key) throws Exception {
+    static Object addLock(WorldServer world, BlockPos pos, ItemStack key) throws Exception {
         Class<?> cuboid = Class.forName("melonslise.locks.common.util.Cuboid6i");
         Class<?> lockType = Class.forName("melonslise.locks.common.util.Lock");
         Class<?> lockableType = Class.forName("melonslise.locks.common.util.Lockable");
@@ -185,7 +185,7 @@ final class CompatibilityProbe {
         return lock;
     }
 
-    private static ItemStack item(String field) throws Exception {
+    static ItemStack item(String field) throws Exception {
         return new ItemStack((Item) Class.forName("melonslise.locks.common.init.LocksItems").getField(field).get(null));
     }
 
@@ -195,14 +195,14 @@ final class CompatibilityProbe {
         actor.interactionManager.processRightClickBlock(actor, world, hand, EnumHand.MAIN_HAND, pos, face, 0.5F, 0.5F, 0.5F);
     }
 
-    private static IInventory requirePrivate(EntityPlayerMP actor) {
+    static IInventory requirePrivate(EntityPlayerMP actor) {
         require(actor.openContainer instanceof ContainerChest, "No private chest menu");
         IInventory contents = ((ContainerChest) actor.openContainer).getLowerChestInventory();
         require("lootr".equals(contents.getDisplayName().getUnformattedText()), "Opened the native instead of private menu");
         return contents;
     }
 
-    private static void require(boolean success, String reason) {
+    static void require(boolean success, String reason) {
         if (!success) throw new IllegalStateException(reason);
     }
 }

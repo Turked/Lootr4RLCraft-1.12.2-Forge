@@ -22,6 +22,7 @@ import net.minecraft.util.ScreenShotHelper;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
@@ -35,19 +36,40 @@ public final class MultiplayerRenderProbe {
     private static final BlockPos CHEST = new BlockPos(72,160,72);
     private final File directory = new File(System.getProperty("lootr.multiplayerProbe"));
     private final String name = Minecraft.getMinecraft().getSession().getUsername();
-    private final int take = Arrays.asList(NAMES).indexOf(name) + 1;
+    private final boolean focusSpruce = Boolean.getBoolean("lootr.focusSpruce")
+            && ("SpruceWitness".equals(name) || "RenderTwo".equals(name));
+    private final int take = focusSpruce ? 2 : Arrays.asList(NAMES).indexOf(name) + 1;
     private String phase = "title", hud = "";
-    private boolean returning = Boolean.getBoolean("lootr.afterRestart");
+    private boolean returning = Boolean.getBoolean("lootr.afterRestart") || Integer.getInteger("lootr.disconnectBaseline", -1) >= 0;
     private boolean completedTravel;
-    private final FamilySweep families = Boolean.getBoolean("lootr.familySweep") ? new FamilySweep(directory, name, take) : null;
+    private final FamilySweep families = Boolean.getBoolean("lootr.familySweep") || focusSpruce
+            ? new FamilySweep(directory, name, take, focusSpruce) : null;
     private String afterSweep;
     private int ticks;
     private long phaseStarted = System.nanoTime();
     private NetworkManager connection;
     private boolean retriedArrival;
+    private final boolean openDisconnect = Boolean.getBoolean("lootr.verifyOpenDisconnect") && "RenderTwo".equals(name);
+    private final String orderingMessage = "lootr-menu-check-" + java.util.UUID.randomUUID();
+    private boolean echoReceived;
+    private int booksBeforeDisconnect = Integer.getInteger("lootr.disconnectBaseline", -1);
+
+    @SubscribeEvent
+    public void serverReply(ClientChatReceivedEvent event) {
+        if (openDisconnect && event.getMessage().getUnformattedText().contains(orderingMessage)) echoReceived = true;
+    }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    public void hud(RenderGameOverlayEvent.Text event) { hud = String.join(" ", event.getLeft()); }
+    public void hud(RenderGameOverlayEvent.Text event) {
+        hud = String.join(" ", event.getLeft());
+        if (families != null) families.sampleText(Minecraft.getMinecraft(), hud);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void rendered(RenderGameOverlayEvent.Post event) {
+        if (families != null && event.getType() == RenderGameOverlayEvent.ElementType.ALL)
+            families.completedFrame(Minecraft.getMinecraft());
+    }
 
     @SubscribeEvent
     public void tick(TickEvent.ClientTickEvent event) {
@@ -100,6 +122,12 @@ public final class MultiplayerRenderProbe {
                     break;
                 case "creative":
                     if (!mc.player.capabilities.isCreativeMode) break;
+                    if (openDisconnect) {
+                        mc.player.sendChatMessage("/tp " + name + " 100.5 160 69.2 0 18");
+                        next("disconnect-look");
+                        break;
+                    }
+                    if (focusSpruce) { familyPass("initial", "verified-spruce"); break; }
                     returnToChest(mc);
                     next("approach");
                     break;
@@ -132,7 +160,8 @@ public final class MultiplayerRenderProbe {
                         if (!completedTravel) {
                             mark("verified-rejoin", "reopened slot 0 = " + expected + ", player inventory diamonds = " + diamonds(mc));
                             if (Boolean.getBoolean("lootr.verifyFamilyRestart")) familyPass("server-restart", "verified");
-                            else familyPass("initial", "travel");
+                            else if (families != null) next("wait-for-family-viewers");
+                            else next("travel");
                         } else {
                             familyPass("reconnect", "verified");
                         }
@@ -140,6 +169,9 @@ public final class MultiplayerRenderProbe {
                         mark("menu", "initial slot 0 = " + expected);
                         next("take");
                     }
+                    break;
+                case "wait-for-family-viewers":
+                    if (ticks % 10 == 0 && everyone("verified-rejoin")) familyPass("initial", "travel");
                     break;
                 case "take":
                     if (ticks % 10 != 0 || !everyone("menu")) break;
@@ -216,6 +248,7 @@ public final class MultiplayerRenderProbe {
                         if (!families.tick(mc, hud)) break;
                     } catch (RuntimeException failure) {
                         families.failed(mc, failure);
+                        if (focusSpruce) throw failure;
                         break;
                     }
                     if ("travel".equals(afterSweep)) returnToChest(mc);
@@ -223,6 +256,60 @@ public final class MultiplayerRenderProbe {
                     break;
                 case "verified":
                     mark("verified", "reopened slot 0 = " + (3 - take) + ", player inventory diamonds = " + diamonds(mc));
+                    next("done");
+                    mc.shutdown();
+                    break;
+                case "verified-spruce":
+                    mark("verified", "Targeted first-open, 2-book withdrawal, first and settled post-close frames, edge viewpoint");
+                    next("done");
+                    mc.shutdown();
+                    break;
+                case "disconnect-look":
+                    if (ticks < 25 || hit == null || hit.typeOfHit != RayTraceResult.Type.BLOCK
+                            || !new BlockPos(100,160,72).equals(hit.getBlockPos())) break;
+                    check(hud.contains("Opened"), "Opened spruce missing after connection: " + hud);
+                    mc.playerController.processRightClickBlock(mc.player, mc.world, hit.getBlockPos(), hit.sideHit, hit.hitVec,
+                            EnumHand.MAIN_HAND);
+                    next("disconnect-menu");
+                    break;
+                case "disconnect-menu":
+                    if (ticks < 20 || !(mc.player.openContainer instanceof ContainerChest)) break;
+                    ContainerChest privateMenu = (ContainerChest) mc.player.openContainer;
+                    IInventory privateSlots = privateMenu.getLowerChestInventory();
+                    check("lootr".equals(privateSlots.getDisplayName().getUnformattedText())
+                            && privateSlots.getSizeInventory() == 27, "Expected a managed spruce menu");
+                    int stored = bookCount(privateSlots);
+                    int carried = bookCount(mc.player.inventory);
+                    check(mc.player.inventory.getItemStack().isEmpty(), "Unexpected cursor on connection");
+                    if (returning) {
+                        check(stored == 0 && carried == booksBeforeDisconnect + 1,
+                                "Rejoined with private=" + stored + ", player=" + carried + ", original=" + booksBeforeDisconnect);
+                        capture(mc, "open-disconnect-rejoin");
+                        mark("verified", "Rejoined with zero private books, " + carried + " player books and empty cursor");
+                        mc.player.closeScreen();
+                        next("done");
+                        mc.shutdown();
+                        break;
+                    }
+                    check(stored == 1 && mc.player.inventory.getFirstEmptyStack() >= 0, "Expected one private book and a free player slot");
+                    booksBeforeDisconnect = carried;
+                    int source = 0;
+                    while (privateSlots.getStackInSlot(source).getItem() != Items.BOOK) source++;
+                    mc.playerController.windowClick(privateMenu.windowId, source, 0, ClickType.PICKUP, mc.player);
+                    // The echoed server message is ordered after the click on the same connection.
+                    mc.player.sendChatMessage("/say " + orderingMessage);
+                    next("disconnect-cursor");
+                    break;
+                case "disconnect-cursor":
+                    if (!echoReceived) break;
+                    check(mc.player.openContainer instanceof ContainerChest
+                            && bookCount(((ContainerChest) mc.player.openContainer).getLowerChestInventory()) == 0
+                            && bookCount(mc.player.inventory) == booksBeforeDisconnect
+                            && mc.player.inventory.getItemStack().getItem() == Items.BOOK
+                            && mc.player.inventory.getItemStack().getCount() == 1, "In-flight cursor transfer failed");
+                    capture(mc, "open-disconnect-cursor");
+                    mark("cursor", "Server replied after pickup: open menu, one cursor book, zero private books, player=" + booksBeforeDisconnect);
+                    mc.world.sendQuittingDisconnectingPacket();
                     next("done");
                     mc.shutdown();
                     break;
@@ -240,6 +327,15 @@ public final class MultiplayerRenderProbe {
         ItemStack stack = inventory.getStackInSlot(0);
         check(stack.isEmpty() || stack.getItem() == Items.DIAMOND, "Wrong item in fixture " + stack);
         return stack.getCount();
+    }
+
+    private static int bookCount(IInventory inventory) {
+        int n = 0;
+        for (int i = 0; i < inventory.getSizeInventory(); i++) {
+            ItemStack stack = inventory.getStackInSlot(i);
+            if (stack.getItem() == Items.BOOK) n += stack.getCount();
+        }
+        return n;
     }
 
     private void familyPass(String pass, String after) {

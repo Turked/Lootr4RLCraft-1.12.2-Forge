@@ -39,9 +39,9 @@ The expected Gradle/JVM pair is 5.6.4 and 1.8.0_504. The commands set Java for t
 ```powershell
 .\gradlew.bat --console=plain build reobfClientProbeJar reobfServerProbeJar
 if ($LASTEXITCODE -ne 0) { throw 'Build or tests failed; inspect the first failing Gradle task' }
-Get-FileHash build/libs/Lootr4RLCraft-0.2.0-dev.jar
-Get-FileHash build/qa-client/probe/LootrRenderProbe-0.2.0-dev.jar
-Get-FileHash build/qa-server/probe/LootrServerProbe-0.2.0-dev.jar
+Get-FileHash build/libs/Lootr4RLCraft-0.2.0.jar
+Get-FileHash build/qa-client/probe/LootrRenderProbe-0.2.0.jar
+Get-FileHash build/qa-server/probe/LootrServerProbe-0.2.0.jar
 ```
 
 For a specific regression, run `.\gradlew.bat lootStorageTest` or `.\gradlew.bat chestIntegrationTest`. For the Forge development sandbox, the Gradle tasks are `runClient` and `runServer`. Run `.\gradlew.bat genIntellijRuns` to generate IDE configurations and download the Minecraft assets. A cold setup encountered a transient download error on `icons/icon_32x32.png`. Retrying that same task completed. Development runs use `run/client` and `run/server` and exercise a different environment from the full RLCraft tests. Preserve the private ZIP outside the checkout. Gradle's `clean` removes the entire `build` directory, including any restored QA worlds and captures there.
@@ -64,12 +64,12 @@ To deploy a newly built product, close the chosen destination game/server. Use a
 ```powershell
 .\gradlew.bat push-to-modpack "-PmodpackDir=$instance"
 if ($LASTEXITCODE -ne 0) { throw 'Deployment failed' }
-Get-FileHash (Join-Path $instance 'mods/Lootr4RLCraft-0.2.0-dev.jar')
+Get-FileHash (Join-Path $instance 'mods/Lootr4RLCraft-0.2.0.jar')
 ```
 
 For a persistent per-checkout setting, put a line such as `modpackDir=D:/Games/CurseForge/Instances/RLCraft QA` in an untracked `gradle.properties` in the checkout root. Use forward slashes and omit quotes around the value. Then run `.\gradlew.bat push-to-modpack`, or create an IntelliJ **Gradle** run configuration against this project with the task `push-to-modpack`. Repoint it whenever the target profile changes. The task verifies matching old mod metadata and backs up replaced project JARs to the target profile's `lootr4rlcraft-backups` directory. Deploy only the product to normal client/server profiles. Both QA JARs are development fixtures.
 
-## Restore the private state and resume the stopped test
+## Restore the historical private fixture for reproduction
 
 1. On the laptop, keep the private ZIP outside the clone. From the project root, compare its SHA-256 with the published handoff checksum, verify each entry, then restore into the fresh clone. The restore helper rejects existing destination files. If Python is installed as `py -3`, substitute that for `python` throughout these guides. [Private archive name, checksum and contents](qa/HANDOFF_STATE.md)
 
@@ -84,6 +84,6 @@ For a persistent per-checkout setting, put a line such as `modpackDir=D:/Games/C
 
 2. Recreate the dedicated runtime using the official 2.9.3 server ZIP and a freshly installed Forge 2860 server. The server guide gives the exact hashes, installer command, Python staging command, EULA handling and copy procedure for the **stopped, saved** `CandidateWorld2`. Stage to a *new* directory and copy the saved world there before its first normal launch. Keep the ZIP's other worlds as historical evidence. [Dedicated server setup and restore](qa/SERVER_SETUP.md)
 3. For the interrupted run, select the preserved **0.2.0-dev** product in `build/handoff-pinned/product` and both pinned QA JARs. Its tested product SHA-256 is `F67C7B9B2ACDDAEF5420FB74FA92FFBB4DBA54BD02EBC2CC6F4C9D845CCB1B0A`. Use the hashes in the checkpoint to identify the build. The latest source includes a subsequent starter-chest provenance change. Test a new source build under its own checksum. Keep the restored original chest at (72, 160, 72), its saved player files, and the prior diamond allocation.
-4. Start the restored server on `127.0.0.1:25583`. After `Done`, run `lootrqa row`. Wait for `RENDER ROW READY 14 native fixtures`, record any failures, and launch the **Families** phase with the pinned candidate and expanded probe. The network guide gives the parameters and the separate **VerifyFamilyRestart** phase. It explains how to review the three real clients' screenshots, logs and rendezvous markers. The stock physical interaction check is also pending. [Connected-client procedure](qa/evidence/network/README.md) · [Current checkpoint](DEVELOPMENT_CHECKPOINT.md)
+4. Start the restored server on `127.0.0.1:25583`. After `Done`, run `lootrqa row`. Wait for `RENDER ROW READY 14 native fixtures`, record any failures, and launch the **Families** phase with the pinned candidate and expanded probe. The network guide gives the parameters and the separate **VerifyFamilyRestart** phase. It explains how to review the three real clients' screenshots, logs and rendezvous markers. The completed tests and their results are in the verification matrix. [Connected-client procedure](qa/evidence/network/README.md) · [Verification matrix](VERIFICATION.md)
 
 A new world can reproduce the original tests if the archive is unavailable. Follow the stock console sequence for Ruins and the **Baseline** network phase before preparing the row. A new world cannot recover the prior players' exact state. The separate server guide also covers the crash and optional Luckified environments. [Server acceptance commands](qa/SERVER_SETUP.md) · [Integrated visual checks](qa/evidence/client/README.md) · [Verification matrix](VERIFICATION.md)

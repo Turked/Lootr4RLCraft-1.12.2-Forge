@@ -18,7 +18,7 @@ import net.minecraftforge.fml.common.registry.GameRegistry;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-@Mod(modid = Lootr4RLCraft.ID, name = "Lootr4RLCraft", version = "0.2.0-dev", useMetadata = true,
+@Mod(modid = Lootr4RLCraft.ID, name = "Lootr4RLCraft", version = "0.2.0", useMetadata = true,
         acceptedMinecraftVersions = "[1.12.2]", dependencies = "required-after:forge@[14.23.5.2860,)")
 public final class Lootr4RLCraft {
     public static final String ID = "lootr4rlcraft";
@@ -33,9 +33,9 @@ public final class Lootr4RLCraft {
         Settings.load(event.getSuggestedConfigurationFile());
         ContainerChunkData.register();
         GameRegistry.registerTileEntity(InstancedChestTile.class, new ResourceLocation(ID, "structure_chest"));
-        ChestViews.register();
-        CartViews.register();
         ChestEvents chests = new ChestEvents();
+        ChestViews.register(chests);
+        CartViews.register();
         MinecraftForge.EVENT_BUS.register(chests);
         MinecraftForge.EVENT_BUS.register(new CartEvents(chests::generatedEntity));
         MinecraftForge.EVENT_BUS.register(new ContainerEvents());

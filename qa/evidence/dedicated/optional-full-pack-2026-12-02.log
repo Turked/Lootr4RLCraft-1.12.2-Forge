@@ -1,0 +1,18 @@
+Optional full RLCraft server, loopback port 25623, Minecraft 1.12.2 / Forge 14.23.5.2860.
+Verified local inputs from qa-inputs.json (JARs parked outside mods in the no-product control):
+"pack_sha256": "a29b3c0c99b41e1c7d404a78f48b7f9698f15b068141a042d5ca1108a8636c55",
+"forge_sha256": "cd3fbf85d7ca744507fd6a37a41b90122d43e616a4f8962332b1b658655e8a64",
+"minecraft_sha256": "fe1f9274e6dad9191bf6e6e8e36ee6ebc737f373603df0946aafcded0d53167e",
+"Lootr4RLCraft-0.2.0-dev.jar": "f67c7b9b2acddaef5420fb74fa92ffbb4dba54bd02ebc2cc6f4c9d845ccb1b0a",
+"LootrServerProbe-0.2.0-dev.jar": "bd4e3250747ce3f1f47f0714c18b74041cd2e2e6ed675af10f56091f371a9798",
+"00FermiumBooter-1.6.5.jar": "4422d4f0b9eca5d04c9205df4ecc53bae695e3a21e6726c39ef92e47f9743803",
+"RLCraftLuckified-1.1.3.3.jar": "914e5d1c530abd79c7d972c6a93046da2058ca001c9aa7834a6d03e1c1bcada5"
+Control: stock Phosphor enabled; no Lootr4RLCraft or LootrServerProbe in mods; both optional JARs loaded.
+Caused by: org.spongepowered.asm.mixin.injection.throwables.InjectionError: Critical injection failure: Variable modifier method setBlockStateInjectGenerateSkylightMapVanilla(Z)Z in mixins.phosphor.json:common.MixinChunk$Vanilla failed injection check, (0/1) succeeded. Scanned 0 target(s). Using refmap mixins.phosphor.refmap.json
+Experimental optional configuration: same inputs plus pinned product and probe, enable_phosphor = false.
+[12:08:01] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: Done (49.201s)! For help, type "help" or "?"
+[19:27:30] [Server thread/INFO] [lootr-server-probe]: LUCK PRIMED watch [-14, 15]. Run lootrqa luck after Locks' delayed pass.
+[19:27:38] [Server thread/INFO] [lootr-server-probe]: LUCK PASS two identical-seed native vs managed rolls: luck 0 yellow, luck 4 gold, enchantment NBT equal; high-luck Mimic only on fresh chest
+[19:27:47] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: Flushing all saves...
+[19:27:47] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: Saved the world
+[19:27:47] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Saving chunks for level 'OptionalLuckWorld'/overworld

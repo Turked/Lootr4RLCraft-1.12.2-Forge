@@ -62,9 +62,31 @@ public final class CartIntegrationTest {
 
         EntityMinecartChest fixed = new EntityMinecartChest(world, 22, 72, 4);
         fixed.setInventorySlotContents(12, new ItemStack(Items.EMERALD, 7));
+        NBTTagCompound beforeEnrollment = fixed.writeToNBT(new NBTTagCompound());
+        NBTTagCompound earlierLedger = store.writeToNBT(new NBTTagCompound());
         CartEvents.convert(world, fixed, true);
         require(fixed.isEmpty() && world.spawnEntity(fixed), "Fixed minecart was not safely sealed");
-        require(store.open(fixed, viewers[0]).getStackInSlot(12).getCount() == 7, "Lost fixed minecart source slot");
+        IInventory privateView = store.open(fixed, viewers[0]);
+        require(privateView.getStackInSlot(12).getCount() == 7, "Lost fixed minecart source slot");
+        privateView.decrStackSize(12, 3);
+        privateView.setInventorySlotContents(25, new ItemStack(Items.DIAMOND, 2));
+        CartEvents events = new CartEvents((w, e) -> false);
+        EntityMinecartChest stale = new EntityMinecartChest(world);
+        stale.readFromNBT(beforeEnrollment);
+        events.join(new EntityJoinWorldEvent(stale, world));
+        require(stale.isEmpty(), "A stale minecart entity replayed its enrolled physical inventory");
+        fixed.setInventorySlotContents(2, new ItemStack(Items.IRON_INGOT, 6));
+        store.readFromNBT(earlierLedger);
+        events.join(new EntityJoinWorldEvent(fixed, world));
+        require(store.contains(fixed.getUniqueID()), "A newer cart entity lost its private identity after a ledger rollback");
+        require(fixed.getStackInSlot(2).getCount() == 6, "The public automation buffer was cleared on reload");
+        IInventory recovered = store.open(fixed, viewers[0]);
+        require(recovered.getStackInSlot(12).getCount() == 4 && recovered.getStackInSlot(25).getCount() == 2,
+                "The owner's previous withdrawals or deposits changed during ledger recovery");
+        require(store.open(fixed, viewers[1]).getStackInSlot(12).getCount() == 7,
+                "A new viewer lost the fixed template after ledger recovery");
+        require(!fixed.writeToNBT(new NBTTagCompound()).toString().contains("minecraft:diamond"),
+                "The cart recovery source serialized a player's deposit");
         System.out.println("Verified minecart provenance gate, table and fixed sources, three private windows, movement, private NBT and record reload");
     }
 

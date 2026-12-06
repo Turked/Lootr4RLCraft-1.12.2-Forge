@@ -1,0 +1,6 @@
+[08:30:32] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: Done (5.938s)! For help, type "help" or "?"
+[08:30:56] [Server thread/INFO] [lootr-server-probe]: PHYSICAL PASS real upper and lower hopper ticks moved 3 physical ingots and no private books
+[08:30:56] [Server thread/INFO] [lootr-server-probe]: PHYSICAL PASS native Carry On key gesture collected unmanaged chest and left managed chest intact
+[08:30:56] [Server thread/INFO] [lootr-server-probe]: PHYSICAL PASS powered pistons, native harvest, real explosion and reopening with preserved identity
+[08:30:56] [Server thread/INFO] [lootr-server-probe]: PHYSICAL PASS actual RLArtifacts removed paired anchor; same identity on surviving single, three private reopenings
+[08:30:56] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: Lootr server probe physical completed or queued. See server log.

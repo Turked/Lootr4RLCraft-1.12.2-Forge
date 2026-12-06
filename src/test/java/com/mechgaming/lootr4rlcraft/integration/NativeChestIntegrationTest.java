@@ -140,7 +140,7 @@ public final class NativeChestIntegrationTest {
                     GenericContainersTest.attachChunk(world.getChunkProvider().provideChunk(x, z));
                 }
             }
-            ChestViews.register();
+            ChestViews.register(events);
             EntityPlayerMP[] players = verifyCommandsAndInventories(server, world, events);
             SaveOrderTest.verify(world);
             com.mechgaming.lootr4rlcraft.cart.CartIntegrationTest.verify(world, players, APPLES);
@@ -150,7 +150,7 @@ public final class NativeChestIntegrationTest {
             if (Boolean.getBoolean("lootr4rlcraft.testInstalledContainers")) {
                 InstalledContainerTest.verify(world, player(server, world, "InstalledAdapterTest", 99L));
             }
-            DeferredChestRegistrationTest.verify(world);
+            DeferredChestRegistrationTest.verify(world, players);
             GenerationDiscoveryTest.verify(world);
             System.out.println("Verified native world generation, conversion commands, chest menus, loot tables and saved player inventories");
         } finally {
@@ -375,7 +375,20 @@ public final class NativeChestIntegrationTest {
         try {
             Method load = Settings.class.getDeclaredMethod("load", File.class);
             load.setAccessible(true);
+            File overrides = directory.resolve("visual-overrides.cfg").toFile();
+            net.minecraftforge.common.config.Configuration custom = new net.minecraftforge.common.config.Configuration(overrides);
+            custom.get("visuals", "indicators", false).set(false);
+            custom.get("visuals", "unopenedColor", 0).set(0x123456);
+            custom.get("visuals", "openedColor", 0).set(0xABCDEF);
+            custom.get("storage", "compactIdenticalCheckpoints", true).set(false);
+            custom.save();
+            load.invoke(null, overrides);
+            check(!Settings.indicators && Settings.unopenedColor == 0x123456 && Settings.openedColor == 0xABCDEF
+                    && !Settings.compactCheckpoints, "Forge configuration overrides were ignored");
             load.invoke(null, directory.resolve("lootr4rlcraft.cfg").toFile());
+            check(Settings.indicators && Settings.unopenedColor == 0xF2BB4B && Settings.openedColor == 0xA1A7AE
+                    && Settings.compactCheckpoints, "Config reload retained another profile's overrides");
+            System.out.println("Verified Forge visual enable, both RGB overrides, checkpoint compaction and default reload");
         } catch (ReflectiveOperationException error) {
             throw new AssertionError("Could not read default mod configuration", error);
         }

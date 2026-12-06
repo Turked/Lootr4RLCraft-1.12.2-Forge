@@ -1,0 +1,12 @@
+Stock RLCraft 2.9.3 dedicated server, Forge 14.23.5.2860, original LootTweaker scripts, loopback port 25643.
+Independent TableParity copy of the stopped PackMigration QA world. The original world retains its previous evidence.
+Pack SHA256 a29b3c0c99b41e1c7d404a78f48b7f9698f15b068141a042d5ca1108a8636c55
+Product SHA256 d10cc8f6d885d24c611cf133edf47fddbb1cbb35151f544d1fff5084542dd39c
+Probe SHA256 3c78bb2e2ea4f957cb10768e4617a630625374e3fe03a13afe0b200fdaa4d666
+Input includes 62 original seeded single-chest records and 100 previously unopened fixed records. Eleven further controlled fixtures use the installed Lost Cities script table identifiers.
+Guarded menu test at three opener luck values. Native player and pack table context, all 27 slots compared via ItemStack.areItemStacksEqual. Physical obstruction and native lock denial are ineligible for comparison.
+[07:24:06] [Server thread/INFO] [minecraft/DedicatedServer]: Done (6.136s)! For help, type "help" or "?"
+[07:24:10] [Server thread/INFO] [lootr-table-parity]: PARITY sources={fixed=78, iceandfire:fire_dragon_cave=22, iceandfire:ice_dragon_cave=9, loottweaker:buildertable=1, loottweaker:hightable=1, loottweaker:lostcitybasement=1, loottweaker:lostcitycommon=1, loottweaker:lostcityground=1, loottweaker:lostcityhighrise=1, loottweaker:lostcityrare=1, loottweaker:lostcitysubway=1, loottweaker:lostcityuncommon=1, loottweaker:lowtable=1, loottweaker:medtable=1, minecraft:chests/abandoned_mineshaft=1, minecraft:chests/simple_dungeon=19, minecraft:chests/village_blacksmith=3}
+[07:24:10] [Server thread/INFO] [lootr-table-parity]: PARITY_RESULT PASS generated=132 scripted=11 actors=3 luck=0,2,4 locked=16 obstructed=14 mismatchedInventories=0
+[07:24:11] [Server thread/INFO] [minecraft/DedicatedServer]: Saved the world
+[07:24:11] [Server thread/INFO] [minecraft/DedicatedServer]: Stopping the server

@@ -1,6 +1,8 @@
 package com.mechgaming.lootr4rlcraft.cart;
 
 import com.mechgaming.lootr4rlcraft.loot.ChestLootData;
+import com.mechgaming.lootr4rlcraft.container.EnrollmentSave;
+import com.mechgaming.lootr4rlcraft.Lootr4RLCraft;
 import com.mechgaming.lootr4rlcraft.Settings;
 import java.lang.ref.WeakReference;
 import java.util.Map;
@@ -13,13 +15,16 @@ import net.minecraft.entity.item.EntityMinecartChest;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.ItemStackHelper;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.NonNullList;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.storage.WorldSavedData;
 import net.minecraft.world.WorldServer;
+import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.storage.MapStorage;
 import net.minecraft.world.storage.loot.LootContext;
 import net.minecraftforge.common.util.FakePlayer;
@@ -27,8 +32,10 @@ import net.minecraftforge.common.util.FakePlayer;
 /** The entity owns its physical buffer. Its UUID identifies private inventories across moves and dimensions. */
 public final class CartRecords extends WorldSavedData {
     private static final String NAME = "lootr4rlcraft_carts";
+    private static final String SOURCE = "lootr4rlcraft:cart_source";
     private NBTTagCompound carts = new NBTTagCompound();
     private final Map<EntityMinecartChest, WeakReference<ChestLootData>> loaded = new WeakHashMap<>();
+    private final Map<EntityMinecartChest, UUID> confirmed = new WeakHashMap<>();
 
     public CartRecords(String name) { super(name); }
 
@@ -77,15 +84,100 @@ public final class CartRecords extends WorldSavedData {
             cart.clear();
         }
         carts.setTag(id.toString(), entry);
+        cart.getEntityData().setTag(SOURCE, sourceOf(entry));
         loaded.put(cart, new WeakReference<>(loot));
         markDirty();
     }
 
+    // Only the immutable origin travels with the entity. Current allocations stay in the
+    // world ledger and in their owner's player file, paired with that player's items.
+    private static NBTTagCompound sourceOf(NBTTagCompound entry) {
+        NBTTagCompound source = new NBTTagCompound();
+        if (entry.hasKey("Table")) {
+            source.setString("Table", entry.getString("Table"));
+            source.setLong("Seed", entry.getLong("Seed"));
+        }
+        NBTTagCompound loot = entry.getCompoundTag(ChestLootData.KEY);
+        NBTTagCompound origin = new NBTTagCompound();
+        for (String key : loot.getKeySet()) {
+            if (!"Players".equals(key)) origin.setTag(key, loot.getTag(key).copy());
+        }
+        source.setTag(ChestLootData.KEY, origin);
+        return source;
+    }
+
+    void restore(EntityMinecartChest cart, boolean previouslyMarked) {
+        String key = cart.getUniqueID().toString();
+        NBTTagCompound entity = cart.getEntityData();
+        if (!contains(cart.getUniqueID())) {
+            if (!previouslyMarked || !entity.hasKey(SOURCE, 10)) return;
+            NBTTagCompound entry = entity.getCompoundTag(SOURCE).copy();
+            entry.getCompoundTag(ChestLootData.KEY).setTag("Players", new NBTTagCompound());
+            // Validate before admitting an entity-supplied recovery record into world data.
+            try {
+                ChestLootData loot = ChestLootData.read(entry, this::markDirty);
+                if (loot == null || loot.getSize() != cart.getSizeInventory()
+                        || !(loot.isFixed() || loot.isGenerated() && entry.hasKey("Table", 8)
+                             && !new ResourceLocation(entry.getString("Table")).getResourcePath().isEmpty()
+                             && entry.hasKey("Seed", 4))) throw new IllegalStateException("Invalid minecart origin");
+                carts.setTag(key, entry);
+                loaded.put(cart, new WeakReference<>(loot));
+                markDirty();
+            } catch (IllegalArgumentException | IllegalStateException failure) {
+                Lootr4RLCraft.LOGGER.error("Cannot restore private minecart {}", key, failure);
+            }
+            return;
+        }
+        NBTTagCompound entry = carts.getCompoundTag(key);
+        cart.setLootTable(null, 0L);
+        if (!previouslyMarked) removeOriginalStock(cart, entry.getCompoundTag(ChestLootData.KEY));
+        // Migrate old managed entities that predate the recoverable source.
+        entity.setTag(SOURCE, sourceOf(entry));
+    }
+
+    private static void removeOriginalStock(EntityMinecartChest cart, NBTTagCompound loot) {
+        if (!"fixed".equals(loot.getString("Mode"))) return;
+        NonNullList<ItemStack> original = NonNullList.withSize(cart.getSizeInventory(), ItemStack.EMPTY);
+        ItemStackHelper.loadAllItems(loot.getCompoundTag("Template"), original);
+        for (ItemStack expected : original) {
+            if (expected.isEmpty()) continue;
+            int remaining = expected.getCount();
+            for (int slot = 0; remaining > 0 && slot < cart.getSizeInventory(); slot++) {
+                ItemStack actual = cart.getStackInSlot(slot);
+                if (ItemStack.areItemsEqual(actual, expected) && ItemStack.areItemStackTagsEqual(actual, expected)) {
+                    remaining -= cart.decrStackSize(slot, Math.min(remaining, actual.getCount())).getCount();
+                }
+            }
+        }
+    }
+
+    private boolean confirmEnrollment(EntityMinecartChest cart, WorldServer world, UUID record) {
+        if (record.equals(confirmed.get(cart))) return true;
+        if (!cart.addedToChunk || !cart.getEntityData().hasKey(SOURCE, 10)) return false;
+        Chunk chunk = world.getChunkProvider().getLoadedChunk(cart.chunkCoordX, cart.chunkCoordZ);
+        if (chunk == null) return false;
+        NBTTagCompound source = cart.getEntityData().getCompoundTag(SOURCE);
+        if (!EnrollmentSave.confirm(chunk, level -> {
+            NBTTagList entities = level.getTagList("Entities", 10);
+            for (int i = 0; i < entities.tagCount(); i++) {
+                NBTTagCompound entity = entities.getCompoundTagAt(i);
+                NBTTagCompound forge = entity.getCompoundTag("ForgeData");
+                if (entity.hasUniqueId("UUID") && entity.getUniqueId("UUID").equals(cart.getUniqueID())
+                        && forge.getBoolean(CartEvents.MARKER) && source.equals(forge.getTag(SOURCE))) return true;
+            }
+            return false;
+        })) return false;
+        confirmed.put(cart, record);
+        return true;
+    }
+
+    @Nullable
     public IInventory open(EntityMinecartChest cart, EntityPlayerMP player) {
         UUID id = cart.getUniqueID();
         WorldServer world = player.getServerWorld();
         ChestLootData loot = find(cart);
         if (loot == null) throw new IllegalStateException("Missing private minecart record for " + id);
+        if (cart.world != world || world.getEntityFromUuid(id) != cart || !confirmEnrollment(cart, world, loot.getId())) return null;
         Predicate<EntityPlayer> usable = viewer -> Settings.privateLootEnabled
                 && viewer.world == cart.world && !(viewer instanceof FakePlayer)
                 && world.getEntityFromUuid(id) == cart && cart.isUsableByPlayer(viewer);
@@ -107,6 +199,7 @@ public final class CartRecords extends WorldSavedData {
             throw new IllegalStateException("Unsupported or damaged private minecart data");
         }
         loaded.clear();
+        confirmed.clear();
         carts = nbt.getCompoundTag("Carts");
     }
 

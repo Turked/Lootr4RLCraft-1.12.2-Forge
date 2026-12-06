@@ -1,0 +1,8 @@
+Candidate 0.2.0-dev SHA-256 2841f32143c501211b17721cadb0308966b0cdf13814a9cd2ad0072d4aa5486e; prior SHA-256 89c93caef7b1b38978ffb7747392f20e6858f2884cbbd57aa35b47d9f087738f
+PASS hard JVM stop at Staged, one intact active JAR, successful retry and byte-exact backup
+PASS hard JVM stop at Backed, one intact active JAR, successful retry and byte-exact backup
+PASS hard JVM stop at Activated, one intact active JAR, successful retry and byte-exact backup
+PASS failed final rename restored both original filenames and bytes while preserving the obstruction
+PASS same-name atomic upgrade, original digest in backup, idempotent retry
+PASS concurrent installation refused before modifying the existing JAR
+PASS unrelated matching filename refused before changing either original

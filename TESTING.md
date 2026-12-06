@@ -1,5 +1,7 @@
 # RLCraft verification plan
 
+The dated entries below preserve the early test plan. The current results, exact builds and requirements map are in [VERIFICATION.md](VERIFICATION.md). Use [DEVELOPMENT_SETUP.md](DEVELOPMENT_SETUP.md) to prepare the client and server, [pack trial instructions](qa/PACK_GENERATION_MIGRATION.md) for tables and timed workloads, and the [checkpoint](DEVELOPMENT_CHECKPOINT.md) for the original worlds and frames.
+
 ## Development checks
 
 The Java 8 storage and packet regressions cover 100 synthetic records with three player inventories each, compressed NBT, retained item data, empty inventories, failed-roll retries, update-tag privacy, packet validation, fixed templates, and isolation of mutable item metadata. These checks are distinct from the 100 actual generated containers required below.

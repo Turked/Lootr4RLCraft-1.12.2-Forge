@@ -1,0 +1,31 @@
+Real RLCraft 2.9.3 dedicated server; disposable CrashTrial only.
+Product 0.2.0-dev SHA-256 D7F40FE2A88F03CA7E05A3F6C57D94EDE217653DFF6F115A9DFFE144096B99C7
+Unchanged crash probe SHA-256 BD4E3250747CE3F1F47F0714C18B74041CD2E2E6ED675AF10F56091F371A9798
+Runner tools/run_crash_trial.py --resume-setup; privately staged primed backup; loopback 25619.
+Player-only, chunk-only, and first-enrollment/player-only split saves each require conservation of five named apples and two named emeralds.
+Original failing run (November 27):
+[08:33:48] [Server thread/INFO] [lootr-crash-probe]: CRASH_STATE scenario=0 managed=true physicalApples=0 playerApples=5 playerEmeralds=0
+[08:33:49] [Server thread/INFO] [lootr-crash-probe]: CRASH_STATE scenario=1 managed=true physicalApples=0 playerApples=0 playerEmeralds=2
+[08:33:49] [Server thread/INFO] [lootr-crash-probe]: CRASH_STATE scenario=2 managed=false physicalApples=5 playerApples=5 playerEmeralds=0
+[08:33:49] [Server thread/ERROR] [lootr-crash-probe]: CRASH_FAIL scenario=2 at BlockPos{x=-152, y=218, z=248}
+[08:33:49] [Server thread/INFO] [lootr-crash-probe]: CRASH_RESULT passed=2/3
+Regression (December 2). The runner terminated only its own disposable JVM, PID 2520, after CRASH_ARMED.
+[12:05:37] [Server thread/INFO] [lootr-crash-probe]: CRASH_PRIMED
+[12:05:42] [Server thread/INFO] [lootr-crash-probe]: CRASH_BASELINE saved two registered chests, one ordinary physical chest and three native player files
+[12:05:43] [Server thread/INFO] [lootr-crash-probe]: CRASH_ARMED player-only / chunk-only / first-enrollment-player-only saved; terminate this disposable process
+[12:06:45] [Server thread/INFO] [lootr-crash-probe]: CRASH_STATE scenario=0 managed=true physicalApples=0 playerApples=5 playerEmeralds=0
+[12:06:46] [Server thread/INFO] [lootr-crash-probe]: CRASH_STATE scenario=1 managed=true physicalApples=0 playerApples=0 playerEmeralds=2
+[12:06:46] [Server thread/INFO] [lootr-crash-probe]: CRASH_STATE scenario=2 managed=true physicalApples=0 playerApples=5 playerEmeralds=0
+[12:06:46] [Server thread/INFO] [lootr-crash-probe]: CRASH_RESULT passed=3/3
+[12:06:47] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping server
+[12:06:47] [Server thread/INFO] [minecraft/MinecraftServer]: Saving worlds
+[12:06:47] [Server Shutdown Thread/INFO] [minecraft/MinecraftServer]: Stopping server
+[12:06:47] [Server Shutdown Thread/INFO] [minecraft/MinecraftServer]: Saving worlds
+First new-enrollment barrier on the disposable CrashTrial machine (Anvil queue drainage, save and region read-back).
+[12:05:43] [Server thread/INFO] [lootr4rlcraft]: Confirmed enrollment in chunk [-10, 15] after 10 ms
+Separate Forge native test on December 2, chestIntegrationTest. GenericMimicTest withheld the saved capability from a participating chunk before the paired grant and again after anchor migration. Each open had to fail with no menu. Restoring the writer recovered normal private access. The following two errors are expected injected failures.
+[19:27:50] [main/ERROR] [lootr4rlcraft]: Cannot confirm private enrollment in chunk [8, 4]
+[19:27:50] [main/ERROR] [lootr4rlcraft]: Cannot confirm private enrollment in chunk [8, 4]
+Verified generic native Mimic first-roll reuse, automation buffers, removed parts and duplicate completion protection
+Verified delayed Locks phases, unchanged physical loot, paired readiness, mutation refusal and saved enrollment recovery
+BUILD SUCCESSFUL in 32s

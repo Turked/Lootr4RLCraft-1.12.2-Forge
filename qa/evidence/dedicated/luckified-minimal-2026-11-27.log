@@ -1,0 +1,5 @@
+[08:31:15] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: Done (0.924s)! For help, type "help" or "?"
+[08:31:40] [Server thread/INFO] [lootr-server-probe]: LUCK PRIMED watch [-44, 123]. Run lootrqa luck after Locks' delayed pass.
+[08:31:51] [Server thread/INFO] [lootr-server-probe]: LUCK PASS two identical-seed native vs managed rolls: luck 0 yellow, luck 4 gold, enchantment NBT equal; high-luck Mimic only on fresh chest
+[08:32:04] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer]: Saved the world
+[08:32:04] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Saving chunks for level 'OptionalLuckWorld'/overworld

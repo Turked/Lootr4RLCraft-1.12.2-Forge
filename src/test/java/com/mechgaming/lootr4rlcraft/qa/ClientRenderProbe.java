@@ -54,6 +54,13 @@ public final class ClientRenderProbe {
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
+        if (System.getProperty("lootr.arrivalProbe") != null) {
+            MinecraftForge.EVENT_BUS.register(new IntegratedArrivalProbe(System.getProperty("lootr.arrivalProbe")));
+        }
+        String lifecycle = System.getProperty("lootr.integratedLifecycle");
+        if (lifecycle != null) {
+            MinecraftForge.EVENT_BUS.register(new IntegratedLifecycleProbe(lifecycle));
+        }
         if (Boolean.getBoolean("lootr.renderProbe")) {
             MinecraftForge.EVENT_BUS.register(this);
         }

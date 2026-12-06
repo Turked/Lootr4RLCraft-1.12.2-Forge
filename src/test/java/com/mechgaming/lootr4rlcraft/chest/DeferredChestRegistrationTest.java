@@ -1,6 +1,7 @@
 package com.mechgaming.lootr4rlcraft.chest;
 
 import com.mechgaming.lootr4rlcraft.container.ContainerLoot;
+import com.mechgaming.lootr4rlcraft.container.ContainerChunkData;
 import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.Collections;
@@ -8,6 +9,12 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import javax.annotation.Nullable;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.inventory.ContainerChest;
+import net.minecraft.util.EnumActionResult;
+import net.minecraft.util.EnumHand;
+import net.minecraft.util.math.Vec3d;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -32,7 +39,7 @@ import net.minecraftforge.common.util.INBTSerializable;
 public final class DeferredChestRegistrationTest {
     private DeferredChestRegistrationTest() {}
 
-    public static void verify(WorldServer world) {
+    public static void verify(WorldServer world, EntityPlayerMP[] players) {
         Map<Field, Object> originalFields = new HashMap<>();
         Map<Chunk, CapabilityDispatcher> originalCapabilities = new HashMap<>();
         try {
@@ -48,6 +55,7 @@ public final class DeferredChestRegistrationTest {
             firstPhase.value = 2;
             check(LockAccess.worldgenReady(firstChunk), "Locks phase two was not recognized");
 
+            verifyPendingViewsAndUse(world, firstPhase, players);
             verifyFixedAndTableWait(world, firstPhase);
             verifyPairWaitsForBothChunks(world, firstPhase, secondPhase);
             verifyOverlappingDeadlines(world, firstPhase, secondPhase);
@@ -72,6 +80,76 @@ public final class DeferredChestRegistrationTest {
         }
     }
 
+    private static void verifyPendingViewsAndUse(WorldServer world, Phase phase, EntityPlayerMP[] players)
+            throws ReflectiveOperationException {
+        phase.value = 1;
+        BlockPos pos = new BlockPos(6, 99, 6);
+        BlockPos ordinary = new BlockPos(11, 99, 6);
+        TileEntityChest original = fixed(world, pos, 5);
+        fixed(world, ordinary, 4);
+        ChestEvents events = new ChestEvents();
+        Field field = ChestEvents.class.getDeclaredField("deferred");
+        field.setAccessible(true);
+        DeferredChestRegistration pending = (DeferredChestRegistration) field.get(events);
+        pending.add(world, Collections.singleton(pos));
+        Chunk chunk = world.getChunkFromBlockCoords(pos);
+        Map<BlockPos, Boolean> view = new HashMap<>();
+        pending.collectViews(chunk, view);
+        check(Boolean.FALSE.equals(view.get(pos)) && !view.containsKey(ordinary), "First watch must show only the proven unopened reservation");
+        for (EntityPlayerMP actor : players) {
+            actor.setPosition(pos.getX() + .5, pos.getY(), pos.getZ() - 1);
+            PlayerInteractEvent.RightClickBlock click = new PlayerInteractEvent.RightClickBlock(actor, EnumHand.MAIN_HAND,
+                    pos, EnumFacing.NORTH, new Vec3d(pos)) {
+                @Override public boolean isCancelable() { return true; }
+            };
+            events.beforeClick(click);
+            check(click.isCanceled() && click.getCancellationResult() == EnumActionResult.FAIL
+                    && !ContainerLoot.open(actor, pos) && actor.openContainer == actor.inventoryContainer,
+                    "A pending first click reached a native or private grant");
+        }
+        check(!ContainerLoot.isManaged(original) && original.getStackInSlot(0).getCount() == 5,
+                "Displaying a pending source changed the physical contents before Locks finished");
+        fixed(world, pos.east(), 4);
+        view.clear();
+        pending.collectViews(chunk, view);
+        check(!view.containsKey(pos) && !view.containsKey(pos.east()), "An ordinary partner acquired a pending view");
+        world.setBlockToAir(pos.east());
+        phase.value = 2;
+        advance(world, pending);
+        for (EntityPlayerMP actor : players) {
+            check(ContainerLoot.open(actor, pos) && ((ContainerChest) actor.openContainer).getLowerChestInventory()
+                    .getStackInSlot(0).getCount() == 5, "Completing Locks lost a player's original private allocation");
+            actor.closeScreen();
+        }
+
+        phase.value = 1;
+        BlockPos altered = new BlockPos(6, 103, 6);
+        TileEntityChest tile = fixed(world, altered, 3);
+        int[] refreshes = {0};
+        DeferredChestRegistration removable = new DeferredChestRegistration(changed -> refreshes[0]++);
+        removable.add(world, Collections.singleton(altered));
+        view.clear();
+        removable.collectViews(chunk, view);
+        check(Boolean.FALSE.equals(view.get(altered)), "Expected an initial pending view before mutation");
+        int before = refreshes[0];
+        tile.setInventorySlotContents(0, new ItemStack(Items.APPLE, 9));
+        check(!removable.preparing(world, altered) && refreshes[0] > before, "Stale preview did not trigger withdrawal");
+        view.clear();
+        removable.collectViews(chunk, view);
+        check(!view.containsKey(altered) && tile.getStackInSlot(0).getCount() == 9, "Mutation was advertised or erased");
+        BlockPos disabled = altered.up(2);
+        fixed(world, disabled, 4);
+        removable.add(world, Collections.singleton(disabled));
+        removable.collectViews(chunk, view);
+        check(Boolean.FALSE.equals(view.get(disabled)), "Missing pending view before disabling registration");
+        before = refreshes[0];
+        removable.disable(world);
+        view.clear();
+        removable.collectViews(chunk, view);
+        check(!view.containsKey(disabled) && refreshes[0] > before, "Disabling enrollment retained an advertised preview");
+        System.out.println("Verified proven unopened first-watch state, three denied pending clicks, untouched physical source, eventual three private allocations, ordinary partner exclusion, mutation and cancellation withdrawal");
+    }
+
     private static void verifyFixedAndTableWait(WorldServer world, Phase phase) {
         phase.value = 0;
         BlockPos fixedPos = new BlockPos(3, 75, 12);
@@ -80,7 +158,7 @@ public final class DeferredChestRegistrationTest {
         TileEntityChest table = empty(world, tablePos);
         ResourceLocation originalTable = new ResourceLocation("lootr4rlcraft_test", "apples");
         table.setLootTable(originalTable, 42L);
-        DeferredChestRegistration pending = new DeferredChestRegistration();
+        DeferredChestRegistration pending = new DeferredChestRegistration(ignored -> {});
         pending.add(world, new HashSet<>(Arrays.asList(fixedPos, tablePos)));
         check(world.getTileEntity(fixedPos) == fixed && fixed.getStackInSlot(0).getCount() == 5,
                 "Enrollment emptied fixed loot before Locks inspected it");
@@ -106,8 +184,24 @@ public final class DeferredChestRegistrationTest {
         BlockPos rightPos = leftPos.east();
         TileEntityChest left = fixed(world, leftPos, 3);
         TileEntityChest right = fixed(world, rightPos, 7);
-        DeferredChestRegistration pending = new DeferredChestRegistration();
-        pending.add(world, new HashSet<>(Arrays.asList(leftPos, rightPos)));
+        java.util.Set<Chunk> refreshed = new HashSet<>();
+        DeferredChestRegistration pending = new DeferredChestRegistration(refreshed::add);
+        Chunk leftChunk = world.getChunkFromBlockCoords(leftPos), rightChunk = world.getChunkFromBlockCoords(rightPos);
+        pending.add(world, Collections.singleton(leftPos));
+        Map<BlockPos, Boolean> view = new HashMap<>();
+        pending.collectViews(leftChunk, view);
+        check(!view.containsKey(leftPos), "Unproven paired half received a preview");
+        refreshed.clear();
+        pending.add(world, Collections.singleton(rightPos));
+        check(refreshed.contains(leftChunk) && refreshed.contains(rightChunk),
+                "Proving a cross-chunk partner did not notify watchers of both halves");
+        pending.collectViews(leftChunk, view);
+        pending.collectViews(rightChunk, view);
+        check(Boolean.FALSE.equals(view.get(leftPos)) && Boolean.FALSE.equals(view.get(rightPos)),
+                "Unopened preview did not span the proven pair");
+        check(pending.preparing(world, leftPos) && pending.preparing(world, rightPos)
+                && left.getStackInSlot(0).getCount() == 3 && right.getStackInSlot(0).getCount() == 7,
+                "One half granted access while its partner was waiting for native Locks");
         check(world.getTileEntity(leftPos) == left && world.getTileEntity(rightPos) == right,
                 "Enrollment replaced one half before both Locks chunks completed");
         second.value = 2;
@@ -124,7 +218,7 @@ public final class DeferredChestRegistrationTest {
         phase.value = 0;
         BlockPos pos = new BlockPos(9, 75, 12);
         TileEntityChest original = fixed(world, pos, 5);
-        DeferredChestRegistration pending = new DeferredChestRegistration();
+        DeferredChestRegistration pending = new DeferredChestRegistration(ignored -> {});
         pending.add(world, Collections.singleton(pos));
         original.setInventorySlotContents(0, new ItemStack(Items.APPLE, 7));
         phase.value = 2;
@@ -138,7 +232,7 @@ public final class DeferredChestRegistrationTest {
     private static void verifyOverlappingDeadlines(WorldServer world, Phase first, Phase second) {
         first.value = 1;
         second.value = 1;
-        DeferredChestRegistration pending = new DeferredChestRegistration();
+        DeferredChestRegistration pending = new DeferredChestRegistration(ignored -> {});
         BlockPos early = new BlockPos(10, 79, 10);
         BlockPos late = new BlockPos(20, 79, 10);
         fixed(world, early, 3);
@@ -162,7 +256,7 @@ public final class DeferredChestRegistrationTest {
         phase.value = 0;
         BlockPos pos = new BlockPos(12, 75, 12);
         TileEntityChest original = fixed(world, pos, 6);
-        DeferredChestRegistration firstSession = new DeferredChestRegistration();
+        DeferredChestRegistration firstSession = new DeferredChestRegistration(ignored -> {});
         firstSession.add(world, Collections.singleton(pos));
         check(original.getTileData().hasKey(DeferredChestRegistration.MARKER),
                 "Pending enrollment was not persisted on the original tile");
@@ -170,7 +264,7 @@ public final class DeferredChestRegistrationTest {
         firstSession.unload(chunk);
         TileEntityChest restored = (TileEntityChest) TileEntity.create(world, saved);
         world.setTileEntity(pos, restored);
-        DeferredChestRegistration nextSession = new DeferredChestRegistration();
+        DeferredChestRegistration nextSession = new DeferredChestRegistration(ignored -> {});
         nextSession.load(chunk);
         check(world.getTileEntity(pos) == restored && restored.getStackInSlot(0).getCount() == 6,
                 "Restoring pending provenance consumed the physical loot before Locks completed");
@@ -254,8 +348,15 @@ public final class DeferredChestRegistrationTest {
         field.setAccessible(true);
         CapabilityDispatcher original = (CapabilityDispatcher) field.get(chunk);
         originals.put(chunk, original);
-        field.set(chunk, new CapabilityDispatcher(Collections.singletonMap(
-                new ResourceLocation("lootr4rlcraft_test", "locks_generation_phase"), provider), original));
+        // Forge attaches both providers at the top level. Nesting the entire chunk dispatcher as a
+        // "Parent" hides the private enrollment under a different disk key from the actual pack.
+        ContainerChunkData.Provider privateStore = ContainerChunkData.attach(chunk);
+        ContainerChunkData prior = original.getCapability(ContainerChunkData.CAPABILITY, null);
+        privateStore.deserializeNBT((NBTTagCompound) ContainerChunkData.CAPABILITY.writeNBT(prior, null));
+        Map<ResourceLocation, ICapabilityProvider> providers = new HashMap<>();
+        providers.put(new ResourceLocation("lootr4rlcraft_test", "locks_phase"), provider);
+        providers.put(new ResourceLocation("lootr4rlcraft", "inventories"), privateStore);
+        field.set(chunk, new CapabilityDispatcher(providers));
         return phase;
     }
 

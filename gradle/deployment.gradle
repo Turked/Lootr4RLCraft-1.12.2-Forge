@@ -1,0 +1,131 @@
+import groovy.json.JsonSlurper
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+import static java.nio.file.LinkOption.NOFOLLOW_LINKS
+import static java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import static java.nio.file.StandardOpenOption.WRITE
+
+class LootrInstaller {
+    static String digest(Path file) {
+        def hash = MessageDigest.getInstance('SHA-256')
+        file.toFile().withInputStream { input ->
+            byte[] buffer = new byte[65536]
+            int count
+            while ((count = input.read(buffer)) != -1) hash.update(buffer, 0, count)
+        }
+        hash.digest().encodeHex().toString()
+    }
+
+    static void validate(Path path, String version = null) {
+        if (!Files.isRegularFile(path, NOFOLLOW_LINKS)) throw new IOException("Unexpected entry ${path}")
+        new ZipFile(path.toFile()).withCloseable { zip ->
+            def info = zip.getEntry('mcmod.info')
+            def records = info == null ? [] : new JsonSlurper().parse(zip.getInputStream(info))
+            if (!(records instanceof List) || records*.modid != ['lootr4rlcraft']) {
+                throw new IOException("Unrecognized mod metadata in ${path}")
+            }
+            if (version != null && (records[0].version != version || records[0].mcversion != '1.12.2' ||
+                    !zip.getEntry('com/mechgaming/lootr4rlcraft/Lootr4RLCraft.class'))) {
+                throw new IOException("Expected Lootr4RLCraft ${version} for Minecraft 1.12.2 in ${path}")
+            }
+        }
+    }
+
+    static void copyVerified(Path from, Path to, String expected) {
+        Files.copy(from, to, REPLACE_EXISTING)
+        FileChannel.open(to, WRITE).withCloseable { it.force(true) }
+        if (digest(to) != expected) throw new IOException("Copy verification failed for ${to}")
+    }
+
+    static void install(File source, String version, File profile, String expectedHash = null, Closure report) {
+        Path mods = profile.toPath().resolve('mods')
+        if (!Files.isDirectory(mods)) throw new IOException("Mods folder not found: ${mods}")
+        if (source.name != "Lootr4RLCraft-${version}.jar") throw new IOException("Unexpected candidate name: ${source}")
+        Path target = mods.resolve(source.name)
+        Path backups = profile.toPath().resolve('lootr4rlcraft-backups')
+        validate(source.toPath(), version)
+        String candidateHash = digest(source.toPath())
+        if (expectedHash != null && !candidateHash.equalsIgnoreCase(expectedHash)) {
+            throw new IOException("Expected SHA-256 ${expectedHash}, built ${candidateHash}")
+        }
+        Files.createDirectories(backups)
+        new RandomAccessFile(backups.resolve('deploy.lock').toFile(), 'rw').withCloseable { handle ->
+            def lock = handle.channel.tryLock()
+            if (lock == null) throw new IOException('Another Lootr4RLCraft installation is in progress.')
+            try {
+                def existing = [:]
+                Files.newDirectoryStream(mods).withCloseable { entries ->
+                    entries.each { path ->
+                        if (path.fileName.toString() ==~ /(?i)lootr4rlcraft(?:-.*)?\.jar/) {
+                            validate(path)
+                            existing[path] = digest(path)
+                        }
+                    }
+                }
+                if (existing.size() == 1 && existing[target] == candidateHash) {
+                    report("Already installed ${target} SHA-256 ${candidateHash}")
+                    return
+                }
+
+                // Keep a loadable JAR at its current name until its atomic replacement is ready.
+                Path anchor = existing.containsKey(target) || existing.isEmpty() ? target : existing.keySet().sort()[0]
+                Path stage = Files.createTempFile(backups, 'install-', '.pending')
+                Path snapshot = null
+                def removed = []
+                boolean replaced = false
+                try {
+                    copyVerified(source.toPath(), stage, candidateHash)
+                    report("Staged ${candidateHash}")
+                    if (existing) {
+                        snapshot = Files.createTempDirectory(backups, 'previous-')
+                        existing.each { path, hash -> copyVerified(path, snapshot.resolve(path.fileName), hash) }
+                        report("Backed up originals to ${snapshot}")
+                        existing.each { path, hash ->
+                            if (digest(path) != hash) throw new IOException("Installed file changed during backup: ${path}")
+                            if (path != anchor) {
+                                Files.delete(path)
+                                removed.add(path)
+                            }
+                        }
+                    }
+                    if (existing.isEmpty() && Files.exists(target, NOFOLLOW_LINKS)) {
+                        throw new IOException("Destination is occupied: ${target}")
+                    }
+                    Files.move(stage, anchor, ATOMIC_MOVE, REPLACE_EXISTING)
+                    replaced = true
+                    report("Activated ${candidateHash} at ${anchor}")
+                    if (anchor != target) {
+                        if (Files.exists(target, NOFOLLOW_LINKS)) throw new IOException("Destination is occupied: ${target}")
+                        Files.move(anchor, target, ATOMIC_MOVE)
+                    }
+                } catch (Exception failure) {
+                    def restore = removed.toList()
+                    if (replaced && existing.containsKey(anchor)) restore.add(0, anchor)
+                    restore.each { path ->
+                        try {
+                            if (path == anchor ? digest(path) != candidateHash : Files.exists(path, NOFOLLOW_LINKS)) {
+                                throw new IOException("Inspect changed path before restoring ${path}")
+                            }
+                            copyVerified(snapshot.resolve(path.fileName), stage, existing[path])
+                            Files.move(stage, path, ATOMIC_MOVE, REPLACE_EXISTING)
+                        } catch (Exception rollback) {
+                            failure.addSuppressed(rollback)
+                        }
+                    }
+                    throw failure
+                } finally {
+                    Files.deleteIfExists(stage)
+                }
+                report("Installed ${target} SHA-256 ${candidateHash}")
+            } finally {
+                lock.release()
+            }
+        }
+    }
+}
+
+ext.installLootrJar = LootrInstaller.&install

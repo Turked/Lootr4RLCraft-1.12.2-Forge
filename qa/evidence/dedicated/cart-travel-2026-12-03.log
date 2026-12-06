@@ -1,0 +1,14 @@
+Real RLCraft 2.9.3 dedicated server, Minecraft 1.12.2, Forge 14.23.5.2860, Java 8u504.
+First run (CE62AD) preserved under build/qualification/cart-recovery-desktop-2026-12-03/CartTravelTrial-first.log
+Vanilla rejected the immediate same-console-tick return while the old UUID was still present in the destination world.
+The corrected probe requires the source world's native entity tick to retire that UUID, and requires a tracked
+destination entity on each leg. The private inventory access assertions were retained.
+0.2.0-dev product SHA-256 EE8076654EECE5994A5F54E8CAD2AC9892E96BF10BA97A7B4BC52711A7D525D2
+Dedicated probe SHA-256 8E40C56D723E62B136795E2DF98B183F24907DD1DC46CE7D9D28CA8D119F0224
+Runner: tools/run_cart_travel.py <java> <loopback server directory> --world CartTravelTrial-2
+Full log and new saved world: build/qualification/cart-recovery-desktop-2026-12-03/CartTravelTrial-2.log and CartTravelTrial-2/
+[20:33:38] [Server thread/INFO] [lootr-cart-probe]: CART_TRAVEL PASS native hopper isolated the physical buffer; cross-chunk move invalidated the old window
+[20:33:38] [Server thread/INFO] [lootr-cart-probe]: CART_TRAVEL PASS native Nether arrival kept the UUID, buffer and three private inventories
+[20:33:39] [Server thread/INFO] [lootr-cart-probe]: CART_TRAVEL PASS native Nether round trip kept UUID, public buffer and all three private windows; ordinary replacement stayed empty
+[20:33:51] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping server
+[20:33:51] [Server thread/INFO] [minecraft/MinecraftServer]: Saving worlds

@@ -5,7 +5,7 @@ param(
     [string]$ProbeJar,
     [string]$JavaPath,
     [string]$NativeDirectory,
-    [ValidateSet('RenderProbe','RenderOne','RenderTwo','RenderThree')][string]$Player = 'RenderProbe',
+    [ValidateSet('RenderProbe','RenderOne','RenderTwo','RenderThree','SpruceWitness')][string]$Player = 'RenderProbe',
     [string]$Rendezvous,
     [string]$ExpectedCandidate,
     [string]$ExpectedProbe,
@@ -13,9 +13,28 @@ param(
     [switch]$AfterRestart,
     [switch]$Families,
     [switch]$VerifyFamilyRestart,
+    [switch]$FocusSpruce,
+    [switch]$VerifyOpenDisconnect,
+    [switch]$ResumeOpenDisconnect,
+    [string]$IntegratedServerProbe,
+    [string]$ArrivalWorld,
+    [int[]]$ArrivalPosition,
+    [ValidateSet('all','starter','moving','mimic','withdrawal','placement')][string]$ArrivalCases = 'all',
     [string]$Cases = 'chest,double,trapped_chest,spruce,cabinet,charm_barrel,vc_barrel,cart,locked'
 )
 $ErrorActionPreference = 'Stop'
+if ($FocusSpruce -and $Player -notin @('SpruceWitness','RenderTwo')) {
+    throw 'The focused spruce case requires the witness or RenderTwo on a fresh fixture.'
+}
+if ($IntegratedServerProbe -and ($Player -ne 'RenderProbe' -or $PreparedGame)) {
+    throw 'Integrated lifecycle requires a fresh staged RenderProbe profile.'
+}
+if (($VerifyOpenDisconnect -or $ResumeOpenDisconnect) -and ($Player -ne 'RenderTwo' -or $FocusSpruce)) {
+    throw 'The open-menu disconnect case uses RenderTwo after its two-book spruce withdrawal.'
+}
+if ($ArrivalWorld -and ($Player -ne 'RenderProbe' -or $PreparedGame -or $IntegratedServerProbe -or $ArrivalPosition.Count -ne 3)) {
+    throw 'Provide a stopped lifecycle world, three starter coordinates, and a new RenderProbe profile.'
+}
 $project = Split-Path -Parent $PSScriptRoot
 $stage = Join-Path $project 'build/qa-client'
 $ProfilePath = (Resolve-Path -LiteralPath $ProfilePath).Path
@@ -77,6 +96,15 @@ if (!$PreparedGame) {
     Copy-Item -LiteralPath $candidate.FullName -Destination $candidatePath
     Copy-Item -LiteralPath $probe.FullName -Destination $probePath
 }
+if ($IntegratedServerProbe) {
+    Copy-Item -LiteralPath (Resolve-Path -LiteralPath $IntegratedServerProbe).Path -Destination $mods.FullName
+}
+if ($ArrivalWorld) {
+    $sourceWorld = (Resolve-Path -LiteralPath $ArrivalWorld).Path
+    if (!(Test-Path -LiteralPath (Join-Path $sourceWorld 'level.dat'))) { throw 'The supplied arrival fixture lacks level.dat.' }
+    $saves = New-Item -ItemType Directory -Path (Join-Path $game 'saves')
+    Copy-Item -LiteralPath $sourceWorld -Destination (Join-Path $saves.FullName 'CandidateWorld2') -Recurse
+}
 $candidateHash = (Get-FileHash -LiteralPath $candidatePath).Hash
 $probeHash = (Get-FileHash -LiteralPath $probePath).Hash
 if ($candidateHash -ne (Get-FileHash -LiteralPath $candidate.FullName).Hash -or
@@ -114,21 +142,62 @@ if (!(Test-Path -LiteralPath $java -PathType Leaf) -or !(Test-Path -LiteralPath 
     throw 'Install the 64-bit Java 8 and Forge 2860 Windows client runtime, or pass -JavaPath and -NativeDirectory from that runtime.'
 }
 $fixtureArgs = @('-Xmx4g','-Dlootr.renderProbe=true',"-Dlootr.probeCases=$Cases")
+if ($IntegratedServerProbe) {
+    $fixtureArgs = @('-Xmx4g','-Dlootr.integratedLifecycle=initial')
+}
+if ($ArrivalWorld) { $fixtureArgs = @('-Xmx4g',('-Dlootr.arrivalProbe=' + ($ArrivalPosition -join ',')),"-Dlootr.arrivalCases=$ArrivalCases") }
 if ($Player -ne 'RenderProbe') {
     if (!$Rendezvous -or !(Test-Path -LiteralPath $Rendezvous -PathType Container)) {
         throw 'Pass the same newly created rendezvous directory for the three local clients.'
     }
+    $Rendezvous = (Resolve-Path -LiteralPath $Rendezvous).Path
     $fixtureArgs = @('-Xmx2700m',"-Dlootr.multiplayerProbe=$((Resolve-Path -LiteralPath $Rendezvous).Path)",("-Dlootr.afterRestart=" + $AfterRestart.IsPresent.ToString().ToLowerInvariant()))
     if ($Families) { $fixtureArgs += '-Dlootr.familySweep=true' }
     if ($VerifyFamilyRestart) { $fixtureArgs += '-Dlootr.verifyFamilyRestart=true' }
+    if ($Player -eq 'SpruceWitness' -or $FocusSpruce) { $fixtureArgs += '-Dlootr.focusSpruce=true' }
+    if ($VerifyOpenDisconnect -or $ResumeOpenDisconnect) { $fixtureArgs += '-Dlootr.verifyOpenDisconnect=true' }
+    if ($ResumeOpenDisconnect) {
+        $receipt = Get-Content -LiteralPath (Join-Path $Rendezvous 'RenderTwo-cursor.txt') -Raw
+        if ($receipt -notmatch 'one cursor book, zero private books, player=(\d+)$') { throw 'Missing acknowledged cursor pickup receipt.' }
+        $fixtureArgs += "-Dlootr.disconnectBaseline=$($Matches[1])"
+    }
 }
 if ($Player -eq 'RenderProbe') { $testUUID = 'b034578c84e84250abc27ebf7f80081e' }
-else { $testUUID = 'b034578c84e84250abc27ebf7f80081' + @{'RenderOne'='1';'RenderTwo'='2';'RenderThree'='3'}[$Player] }
+else { $testUUID = 'b034578c84e84250abc27ebf7f80081' + @{'RenderOne'='1';'RenderTwo'='2';'RenderThree'='3';'SpruceWitness'='4'}[$Player] }
 Write-Output "Profile $game. Staged candidate SHA-256 $candidateHash, probe $probeHash"
 Push-Location -LiteralPath $game
 try {
-    & $java '-Xms512m' @fixtureArgs "-Djava.library.path=$native" '-Dfml.disableVersionCheck=true' '-Dlog4j2.formatMsgNoLookups=true' '-cp' ($libs -join ';') $forge.mainClass '--username' $Player '--version' $version '--gameDir' $game '--assetsDir' (Join-Path $Install 'assets') '--assetIndex' '1.12' '--uuid' $testUUID '--accessToken' '0' '--userType' 'legacy' '--tweakClass' 'net.minecraftforge.fml.common.launcher.FMLTweaker' '--versionType' 'Forge' '--width' '960' '--height' '620' *> (Join-Path $game 'process.log')
+    $launch = @("-Djava.library.path=$native",'-Dfml.disableVersionCheck=true','-Dlog4j2.formatMsgNoLookups=true','-cp',($libs -join ';'),$forge.mainClass,'--username',$Player,'--version',$version,'--gameDir',$game,'--assetsDir',(Join-Path $Install 'assets'),'--assetIndex','1.12','--uuid',$testUUID,'--accessToken','0','--userType','legacy','--tweakClass','net.minecraftforge.fml.common.launcher.FMLTweaker','--versionType','Forge','--width','960','--height','620')
+    & $java '-Xms512m' @fixtureArgs @launch *> (Join-Path $game 'process.log')
     if ($LASTEXITCODE -ne 0) { throw "Client exit $LASTEXITCODE. See $game/process.log" }
+    if ($ArrivalWorld) {
+        $required = switch ($ArrivalCases) {
+            'starter' { 'starter-first-visibility-passed.txt'; 'starter-access-passed.txt' }
+            'withdrawal' { 'starter-withdrawal-passed.txt' }
+            'placement' { 'pending-placement-passed.txt' }
+            'all' { 'starter-first-visibility-passed.txt'; 'mimic-first-visibility-passed.txt'; 'arrival-results.txt' }
+            default { 'mimic-first-visibility-passed.txt'; 'arrival-results.txt' }
+        }
+        foreach ($marker in $required) {
+            if (!(Test-Path -LiteralPath (Join-Path $game $marker))) { throw "Missing $marker. Inspect the recorded arrival frames and log in $game." }
+        }
+    }
+    if ($VerifyOpenDisconnect -and !$ResumeOpenDisconnect) {
+        $receipt = Get-Content -LiteralPath (Join-Path $Rendezvous 'RenderTwo-cursor.txt') -Raw
+        if ($receipt -notmatch 'one cursor book, zero private books, player=(\d+)$') { throw 'Missing acknowledged cursor pickup receipt.' }
+        Copy-Item -LiteralPath (Join-Path $game 'logs/latest.log') -Destination (Join-Path $game 'open-menu-disconnect.log')
+        & $java '-Xms512m' @fixtureArgs "-Dlootr.disconnectBaseline=$($Matches[1])" @launch *> (Join-Path $game 'process-rejoin.log')
+        if ($LASTEXITCODE -ne 0) { throw 'Client rejoin failed. Inspect the original log.' }
+    }
+    if (($VerifyOpenDisconnect -or $ResumeOpenDisconnect) -and !(Test-Path -LiteralPath (Join-Path $Rendezvous 'RenderTwo-verified.txt'))) {
+        throw 'Missing open-menu disconnect completion marker. Inspect the original log.'
+    }
+    if ($IntegratedServerProbe) {
+        if (!(Test-Path -LiteralPath (Join-Path $game 'integrated-initial-passed.txt'))) { throw 'Integrated initial run failed. Inspect the original log.' }
+        Copy-Item -LiteralPath (Join-Path $game 'logs/latest.log') -Destination (Join-Path $game 'integrated-initial.log')
+        & $java '-Xms512m' '-Xmx4g' '-Dlootr.integratedLifecycle=reload' @launch *> (Join-Path $game 'process-reload.log')
+        if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath (Join-Path $game 'integrated-reload-passed.txt'))) { throw 'Integrated reload failed. Inspect the original log.' }
+    }
 } finally {
     Pop-Location
 }
