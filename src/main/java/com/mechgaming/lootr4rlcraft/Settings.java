@@ -22,6 +22,7 @@ public final class Settings {
     public static boolean includeTrapped;
     public static boolean generatedFixedChests;
     public static boolean indicators;
+    public static boolean proceduralWorldIndicators;
     public static int unopenedColor;
     public static int openedColor;
 
@@ -69,6 +70,8 @@ public final class Settings {
         generatedFixedChests = config.getBoolean("generatedFixedChests", "loot", true,
                 "Preserve fixed contents separately for each player when a generated inventory has items and no retained loot table. Existing chunks are unchanged.");
         indicators = config.getBoolean("indicators", "visuals", true, "Draw player-specific loot indicators.");
+        proceduralWorldIndicators = config.getBoolean("proceduralWorldIndicators", "visuals", false,
+                "Draw the original world geometry on this client. The targeted status label remains controlled by indicators.");
         unopenedColor = config.getInt("unopenedColor", "visuals", 0xF2BB4B, 0, 0xFFFFFF,
                 "Color for unopened chests, as the decimal value of an RGB color.");
         openedColor = config.getInt("openedColor", "visuals", 0xA1A7AE, 0, 0xFFFFFF,

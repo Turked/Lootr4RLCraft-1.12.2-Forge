@@ -1,5 +1,6 @@
 package com.mechgaming.lootr4rlcraft.chest;
 
+import com.mechgaming.lootr4rlcraft.container.IntentionalDestruction;
 import com.mechgaming.lootr4rlcraft.Settings;
 import com.mechgaming.lootr4rlcraft.container.ContainerLoot;
 import com.mechgaming.lootr4rlcraft.generation.GenerationDiscovery;
@@ -24,7 +25,6 @@ import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.IChunkGenerator;
-import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.terraingen.PopulateChunkEvent;
 import net.minecraftforge.event.world.BlockEvent;
@@ -220,7 +220,7 @@ public final class ChestEvents implements IWorldGenerator {
         }
         InstancedChestTile tile = managed(event.getWorld(), event.getPos());
         if (tile != null) {
-            if (event.getPlayer() instanceof FakePlayer || !tile.authorized(event.getPlayer())) {
+            if (!IntentionalDestruction.allowed(event.getPlayer()) || !tile.authorized(event.getPlayer())) {
                 event.setCanceled(true);
             } else {
                 captureMimic(event, tile);
@@ -232,8 +232,13 @@ public final class ChestEvents implements IWorldGenerator {
     public void afterBreak(BlockEvent.BreakEvent event) {
         finishMimic(event, event.getPlayer());
         // Locks and RLArtifacts run before this handler. A winning Mimic may already replace the chest.
-        if (managed(event.getWorld(), event.getPos()) != null) {
-            event.setCanceled(true);
+        InstancedChestTile tile = managed(event.getWorld(), event.getPos());
+        if (tile != null && !event.isCanceled()) {
+            if (!event.getPlayer().isSneaking() || !tile.authorized(event.getPlayer())) {
+                event.setCanceled(true);
+            } else {
+                tile.prepareDestruction((WorldServer) event.getWorld());
+            }
         }
     }
 

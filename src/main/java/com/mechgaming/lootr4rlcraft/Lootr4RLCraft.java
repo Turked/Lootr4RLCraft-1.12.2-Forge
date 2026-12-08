@@ -7,6 +7,7 @@ import com.mechgaming.lootr4rlcraft.chest.InstancedChestTile;
 import com.mechgaming.lootr4rlcraft.command.LootrCommand;
 import com.mechgaming.lootr4rlcraft.container.ContainerChunkData;
 import com.mechgaming.lootr4rlcraft.container.ContainerEvents;
+import com.mechgaming.lootr4rlcraft.container.IntentionalDestruction;
 import com.mechgaming.lootr4rlcraft.network.ChestViews;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.common.MinecraftForge;
@@ -18,7 +19,7 @@ import net.minecraftforge.fml.common.registry.GameRegistry;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-@Mod(modid = Lootr4RLCraft.ID, name = "Lootr4RLCraft", version = "0.2.0", useMetadata = true,
+@Mod(modid = Lootr4RLCraft.ID, name = "Lootr4RLCraft", version = "1.0", useMetadata = true,
         acceptedMinecraftVersions = "[1.12.2]", dependencies = "required-after:forge@[14.23.5.2860,)")
 public final class Lootr4RLCraft {
     public static final String ID = "lootr4rlcraft";
@@ -39,6 +40,7 @@ public final class Lootr4RLCraft {
         MinecraftForge.EVENT_BUS.register(chests);
         MinecraftForge.EVENT_BUS.register(new CartEvents(chests::generatedEntity));
         MinecraftForge.EVENT_BUS.register(new ContainerEvents());
+        MinecraftForge.EVENT_BUS.register(new IntentionalDestruction());
         MinecraftForge.EVENT_BUS.register(new com.mechgaming.lootr4rlcraft.loot.PlayerCheckpoints());
         GameRegistry.registerWorldGenerator((random, x, z, world, generator, provider) -> {
             if (world instanceof net.minecraft.world.WorldServer) {

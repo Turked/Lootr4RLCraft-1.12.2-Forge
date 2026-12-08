@@ -8,13 +8,13 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.block.BlockChest;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityMinecartChest;
 import net.minecraft.tileentity.TileEntity;
@@ -23,26 +23,36 @@ import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
-import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.WorldEvent;
+import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import org.lwjgl.opengl.GL11;
 
 public final class ClientProxy extends CommonProxy {
-    private final Map<Long, Map<BlockPos, Indicator>> chunks = new HashMap<>();
+    // Chunk mesh workers read these views after the main thread applies a packet.
+    private final Map<Long, Map<BlockPos, Indicator>> chunks = new ConcurrentHashMap<>();
     private final Set<Long> awaitingSnapshot = new HashSet<>();
     private final Map<Integer, CartIndicator> carts = new HashMap<>();
     private WorldClient trackedWorld;
+    private BakedContainerTextures bakedTextures;
 
     @Override
     public void register() {
         MinecraftForge.EVENT_BUS.register(this);
+        ContainerTextureComposition textures = new ContainerTextureComposition();
+        new SingleChestTextures(this, textures).register();
+        MinecraftForge.EVENT_BUS.register(new StorageModelTextures(this, textures));
+        MinecraftForge.EVENT_BUS.register(textures);
+        if (Loader.isModLoaded("charm") || Loader.isModLoaded("rustic")) {
+            bakedTextures = new BakedContainerTextures(this);
+            MinecraftForge.EVENT_BUS.register(bakedTextures);
+        }
     }
 
     @Override
@@ -61,16 +71,70 @@ public final class ClientProxy extends CommonProxy {
 
     private void applyView(WorldClient world, ChestViews.View message) {
         long key = ChunkPos.asLong(message.getChunkX(), message.getChunkZ());
-        if (message.isSnapshot()) {
-            chunks.remove(key);
-            awaitingSnapshot.remove(key);
-        }
+        boolean snapshot = message.isSnapshot();
+        Map<BlockPos, Indicator> previous = snapshot ? chunks.get(key) : null;
+        Map<BlockPos, Indicator> entries = snapshot ? new ConcurrentHashMap<>()
+                : chunks.computeIfAbsent(key, ignored -> new ConcurrentHashMap<>());
+        Set<BlockPos> changed = bakedTextures == null ? null : new HashSet<>();
         Chunk chunk = world.getChunkProvider().getLoadedChunk(message.getChunkX(), message.getChunkZ());
         for (Map.Entry<BlockPos, Boolean> entry : message.getStates().entrySet()) {
             BlockPos pos = entry.getKey();
             TileEntity tile = chunk == null ? null : world.getTileEntity(pos);
-            chunks.computeIfAbsent(key, ignored -> new HashMap<>()).put(pos, new Indicator(tile, entry.getValue()));
+            Indicator view = new Indicator(tile, entry.getValue());
+            Indicator old = entries.put(pos, view);
+            if (snapshot && previous != null) {
+                old = previous.get(pos);
+            }
+            if (changed != null && (old == null || old.tile != tile || old.opened != view.opened)) {
+                changed.add(pos);
+            }
         }
+        if (snapshot) {
+            if (entries.isEmpty()) {
+                chunks.remove(key);
+            } else {
+                chunks.put(key, entries);
+            }
+            awaitingSnapshot.remove(key);
+            if (changed != null && previous != null) {
+                for (BlockPos pos : previous.keySet()) {
+                    if (!entries.containsKey(pos)) {
+                        changed.add(pos);
+                    }
+                }
+            }
+        }
+        if (changed != null && chunk != null) {
+            changed.forEach(pos -> bakedTextures.refreshBlock(world, pos));
+        }
+    }
+
+    Boolean getOpenedForRendering(IBlockAccess world, BlockPos pos) {
+        Map<BlockPos, Indicator> entries = chunks.get(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
+        Indicator view = entries == null ? null : entries.get(pos);
+        if (view != null && view.tile != null && world.getTileEntity(pos) == view.tile && !view.tile.isInvalid()) {
+            return view.opened;
+        }
+        return null;
+    }
+
+    Boolean getTileOpened(TileEntity tile) {
+        // Forge renders some inventory items through a TESR without a world tile.
+        if (tile == null || !Settings.indicators || trackedWorld == null || tile.getWorld() != trackedWorld) {
+            return null;
+        }
+        BlockPos pos = tile.getPos();
+        Map<BlockPos, Indicator> entries = chunks.get(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
+        Indicator view = entries == null ? null : entries.get(pos);
+        return view != null && view.tile == tile && liveTile(trackedWorld, pos, view) == tile ? view.opened : null;
+    }
+
+    Boolean getMinecartOpened(EntityMinecartChest cart) {
+        if (!Settings.indicators || trackedWorld == null || cart.world != trackedWorld) {
+            return null;
+        }
+        CartIndicator view = carts.get(cart.getEntityId());
+        return view != null && view.uuid.equals(cart.getUniqueID()) ? view.opened : null;
     }
 
     private void track(WorldClient world) {
@@ -117,32 +181,6 @@ public final class ClientProxy extends CommonProxy {
         }
     }
 
-    @SubscribeEvent
-    public void identifyTarget(RenderGameOverlayEvent.Text event) {
-        Minecraft minecraft = Minecraft.getMinecraft();
-        RayTraceResult hit = minecraft.objectMouseOver;
-        if (!Settings.indicators || minecraft.world == null || minecraft.world != trackedWorld || hit == null) {
-            return;
-        }
-        Boolean opened = null;
-        if (hit.typeOfHit == RayTraceResult.Type.BLOCK) {
-            BlockPos pos = hit.getBlockPos();
-            Map<BlockPos, Indicator> entries = chunks.get(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
-            Indicator indicator = entries == null ? null : entries.get(pos);
-            if (indicator != null && liveTile(minecraft.world, pos, indicator) != null) {
-                opened = indicator.opened;
-            }
-        } else if (hit.entityHit instanceof EntityMinecartChest) {
-            CartIndicator cart = carts.get(hit.entityHit.getEntityId());
-            if (cart != null && cart.uuid.equals(hit.entityHit.getUniqueID())) {
-                opened = cart.opened;
-            }
-        }
-        if (opened != null) {
-            event.getLeft().add(I18n.format(opened ? "hud.lootr4rlcraft.opened" : "hud.lootr4rlcraft.unopened"));
-        }
-    }
-
     private TileEntity liveTile(WorldClient world, BlockPos pos, Indicator indicator) {
         Chunk chunk = world.getChunkProvider().getLoadedChunk(pos.getX() >> 4, pos.getZ() >> 4);
         TileEntity tile = chunk == null ? null : chunk.getTileEntity(pos, Chunk.EnumCreateEntityType.CHECK);
@@ -153,6 +191,9 @@ public final class ClientProxy extends CommonProxy {
             // A chunk packet can precede a tile's creation, and mods may replace a client-side tile.
             // Confirm its ownership before displaying anything on a possibly ordinary replacement.
             if (awaitingSnapshot.add(ChunkPos.asLong(chunk.x, chunk.z))) {
+                if (bakedTextures != null) {
+                    bakedTextures.refreshBlock(world, pos);
+                }
                 ChestViews.refresh(world.provider.getDimension(), chunk.x, chunk.z);
             }
             return null;
@@ -173,6 +214,13 @@ public final class ClientProxy extends CommonProxy {
         double x = camera.lastTickPosX + (camera.posX - camera.lastTickPosX) * tick;
         double y = camera.lastTickPosY + (camera.posY - camera.lastTickPosY) * tick;
         double z = camera.lastTickPosZ + (camera.posZ - camera.lastTickPosZ) * tick;
+        int radius = (minecraft.gameSettings.renderDistanceChunks + 1) * 16;
+        if (!Settings.proceduralWorldIndicators) {
+            for (Map<BlockPos, Indicator> indicators : chunks.values()) {
+                visitChunk(world, null, indicators, x, y, z, tick, radius);
+            }
+            return;
+        }
         Tessellator tessellator = Tessellator.getInstance();
         BufferBuilder buffer = tessellator.getBuffer();
 
@@ -184,9 +232,8 @@ public final class ClientProxy extends CommonProxy {
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(false);
             buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
-            int radius = (minecraft.gameSettings.renderDistanceChunks + 1) * 16;
             for (Map<BlockPos, Indicator> indicators : chunks.values()) {
-                drawChunk(world, buffer, indicators, x, y, z, tick, radius);
+                visitChunk(world, buffer, indicators, x, y, z, tick, radius);
             }
             carts.forEach((id, state) -> {
                 Entity cart = world.getEntityByID(id);
@@ -204,7 +251,8 @@ public final class ClientProxy extends CommonProxy {
         }
     }
 
-    private void drawChunk(WorldClient world, BufferBuilder buffer, Map<BlockPos, Indicator> indicators,
+    // A null buffer keeps the live-tile and partner checks active without submitting geometry.
+    private void visitChunk(WorldClient world, BufferBuilder buffer, Map<BlockPos, Indicator> indicators,
             double x, double y, double z, float tick, int radius) {
         for (Map.Entry<BlockPos, Indicator> entry : indicators.entrySet()) {
             BlockPos pos = entry.getKey();
@@ -216,13 +264,18 @@ public final class ClientProxy extends CommonProxy {
                 if (indicator.tile instanceof TileEntityChest && chunk.getBlockState(pos).getBlock() instanceof BlockChest) {
                     TileEntityChest chest = (TileEntityChest) indicator.tile;
                     chest.checkForAdjacentChests();
-                    drawBands(buffer, pos.getX() - x, pos.getY() - y, pos.getZ() - z, color,
-                            hasPartner(world, chest.adjacentChestXNeg), hasPartner(world, chest.adjacentChestXPos),
-                            hasPartner(world, chest.adjacentChestZNeg), hasPartner(world, chest.adjacentChestZPos));
+                    boolean west = hasPartner(world, chest.adjacentChestXNeg);
+                    boolean east = hasPartner(world, chest.adjacentChestXPos);
+                    boolean north = hasPartner(world, chest.adjacentChestZNeg);
+                    boolean south = hasPartner(world, chest.adjacentChestZPos);
+                    if (buffer == null) {
+                        continue;
+                    }
+                    drawBands(buffer, pos.getX() - x, pos.getY() - y, pos.getZ() - z, color, west, east, north, south);
                     float lid = chest.prevLidAngle + (chest.lidAngle - chest.prevLidAngle) * tick;
                     drawLidEmblem(buffer, pos.getX() - x, pos.getY() - y, pos.getZ() - z,
                             chunk.getBlockState(pos).getValue(BlockChest.FACING), lid, color);
-                } else {
+                } else if (buffer != null) {
                     AxisAlignedBB bounds = chunk.getBlockState(pos).getBoundingBox(world, pos);
                     drawContainerBadge(buffer, bounds.offset(pos).offset(-x, -y, -z), color);
                 }

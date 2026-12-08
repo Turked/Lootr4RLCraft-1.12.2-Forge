@@ -89,10 +89,9 @@ public final class ContainerEvents {
         if (!managed(event.getWorld(), event.getPos())) {
             return;
         }
-        if (!(event.getPlayer() instanceof EntityPlayerMP)
+        if (!IntentionalDestruction.allowed(event.getPlayer())
                 || !ContainerLoot.canBreak((EntityPlayerMP) event.getPlayer(), event.getPos())) {
             event.setCanceled(true);
-            return;
         }
     }
 
@@ -109,8 +108,11 @@ public final class ContainerEvents {
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public void afterBreak(BlockEvent.BreakEvent event) {
         finish(event, event.isCanceled());
-        if (managed(event.getWorld(), event.getPos())) {
-            event.setCanceled(true);
+        if (!event.isCanceled() && managed(event.getWorld(), event.getPos())) {
+            if (!(event.getPlayer() instanceof EntityPlayerMP) || !event.getPlayer().isSneaking()
+                    || !ContainerLoot.prepareDestruction((EntityPlayerMP) event.getPlayer(), event.getPos())) {
+                event.setCanceled(true);
+            }
         }
     }
 

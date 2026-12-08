@@ -1,6 +1,7 @@
 package com.mechgaming.lootr4rlcraft.cart;
 
 import com.mechgaming.lootr4rlcraft.loot.ChestLootData;
+import com.mechgaming.lootr4rlcraft.loot.RetiredLoot;
 import com.mechgaming.lootr4rlcraft.container.EnrollmentSave;
 import com.mechgaming.lootr4rlcraft.Lootr4RLCraft;
 import com.mechgaming.lootr4rlcraft.Settings;
@@ -50,6 +51,18 @@ public final class CartRecords extends WorldSavedData {
     }
 
     boolean contains(UUID id) { return carts.hasKey(id.toString(), 10); }
+
+    void destroy(WorldServer world, EntityMinecartChest cart) {
+        ChestLootData data = find(cart);
+        if (data == null) return;
+        RetiredLoot.get(world).add(cart.getUniqueID());
+        data.destroy(world);
+        carts.removeTag(cart.getUniqueID().toString());
+        loaded.remove(cart);
+        confirmed.remove(cart);
+        cart.getEntityData().removeTag(SOURCE);
+        markDirty();
+    }
 
     @Nullable
     ChestLootData find(EntityMinecartChest cart) {

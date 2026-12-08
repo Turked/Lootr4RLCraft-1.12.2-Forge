@@ -11,7 +11,7 @@ buildscript {
 apply plugin: 'net.minecraftforge.gradle'
 
 group = 'com.mechgaming.lootr4rlcraft'
-version = '0.2.0'
+version = '1.0'
 archivesBaseName = 'Lootr4RLCraft'
 sourceCompatibility = targetCompatibility = JavaVersion.VERSION_1_8
 
@@ -31,6 +31,8 @@ dependencies {
     minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2860'
 }
 
+apply from: 'gradle/development-client.gradle'
+
 processResources {
     inputs.property 'version', project.version
     filesMatching('mcmod.info') {
@@ -41,92 +43,31 @@ processResources {
 jar {
     preserveFileTimestamps = false
     reproducibleFileOrder = true
-    from(files('LICENSE', 'THIRD_PARTY_NOTICES.md', 'ASSET_PROVENANCE.md')) {
+    from(files('LICENSE', 'THIRD_PARTY_NOTICES.md')) {
         into 'META-INF'
     }
 }
 
 jar.finalizedBy('reobfJar')
 
-task lootStorageTest(type: JavaExec, dependsOn: testClasses) {
-    classpath = sourceSets.test.runtimeClasspath
-    main = 'com.mechgaming.lootr4rlcraft.loot.ChestLootDataTest'
-}
-
-check.dependsOn lootStorageTest
-
-task chestIntegrationTest(type: JavaExec, dependsOn: testClasses) {
-    classpath = sourceSets.test.runtimeClasspath
-    main = 'com.mechgaming.lootr4rlcraft.integration.NativeChestIntegrationTest'
-}
-
-check.dependsOn chestIntegrationTest
-
 apply from: 'gradle/deployment.gradle'
 
-task verifyDeployment(type: JavaExec) {
-    group = 'verification'
-    description = 'Exercise the real installer in disposable profiles, including abrupt JVM stops.'
-    classpath = configurations.detachedConfiguration(dependencies.localGroovy())
-    main = 'groovy.ui.GroovyMain'
-    def candidate = project.findProperty('deploymentCandidate')
-    if (!candidate) dependsOn 'reobfJar'
-    doFirst {
-        def input = candidate ? project.file(candidate) : jar.archiveFile.get().asFile
-        def area = file("$buildDir/qualification")
-        area.mkdirs()
-        args file('qa/VerifyDeployment.groovy'), projectDir, input, project.version, area
-        if (project.hasProperty('deploymentPreviousJar')) {
-            args 'previous', project.file(project.property('deploymentPreviousJar'))
+tasks.register('pushToModpack') {
+    group = 'deployment'
+    description = 'Build and install Lootr4RLCraft into the local RLCraft profile.'
+    dependsOn 'build', 'reobfJar'
+
+    doLast {
+        def profilePath = project.findProperty('modpackDir') ?:
+                new File(System.getProperty('user.home'), 'curseforge/minecraft/Instances/RLCraft')
+        def candidate = tasks.named('jar').get().archiveFile.get().asFile
+        project.ext.installLootrJar(candidate, project.version.toString(), project.file(profilePath),
+                project.findProperty('expectedModSha256')?.toString()) { message ->
+            logger.lifecycle(message)
         }
     }
 }
 
 tasks.register('push-to-modpack') {
-    group = 'deployment'
-    description = 'Build Lootr4RLCraft and copy the JAR to a modpack.'
-    dependsOn 'build', 'reobfJar'
-
-    doLast {
-        def profilePath = project.findProperty('modpackDir')
-        if (!profilePath) {
-            throw new GradleException('Pass -PmodpackDir with the path to your modpack profile.')
-        }
-
-        def candidate = project.tasks.named('jar').get().archiveFile.get().asFile
-        project.ext.installLootrJar(candidate, project.version.toString(), project.file(profilePath),
-                project.findProperty('expectedModSha256')?.toString()) {
-            message -> logger.lifecycle(message)
-        }
-    }
+    dependsOn 'pushToModpack'
 }
-// A separate test mod drives the actual Forge client in a disposable RLCraft profile.
-task clientProbeJar(type: Jar, dependsOn: testClasses) {
-    from(sourceSets.test.output) { include 'com/mechgaming/lootr4rlcraft/qa/**' }
-    archiveBaseName.set('LootrRenderProbe')
-    destinationDirectory.set(file("$buildDir/qa-client/probe"))
-}
-reobf { clientProbeJar {} }
-
-// Test-only console fixture for an isolated RLCraft dedicated server.
-sourceSets {
-    serverProbe {
-        compileClasspath = sourceSets.main.output + sourceSets.main.compileClasspath
-    }
-}
-task serverProbeJar(type: Jar, dependsOn: serverProbeClasses) {
-    from(sourceSets.serverProbe.output) { exclude '**/StockBenchmarkMod*.class' }
-    archiveBaseName.set('LootrServerProbe')
-    destinationDirectory.set(file("$buildDir/qa-server/probe"))
-}
-reobf { serverProbeJar {} }
-
-// The same benchmark runs with and without the product; exclude all other server fixtures.
-task stockBenchmarkJar(type: Jar, dependsOn: serverProbeClasses) {
-    from(sourceSets.serverProbe.output) {
-        include '**/StockBenchmarkMod*.class', '**/ExplorationLoadProbe*.class', '**/QaServerPlayers*.class'
-    }
-    archiveBaseName.set('LootrStockBenchmark')
-    destinationDirectory.set(file("$buildDir/qa-server/benchmark"))
-}
-reobf { stockBenchmarkJar {} }

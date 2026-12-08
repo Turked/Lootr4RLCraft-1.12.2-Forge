@@ -1,6 +1,7 @@
 package com.mechgaming.lootr4rlcraft.loot;
 
 import com.mechgaming.lootr4rlcraft.container.GuardedChestContainer;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -45,6 +46,7 @@ public final class ChestLootData {
     private final NBTTagCompound template;
     private final Runnable markDirty;
     private final Map<UUID, PersonalInventory> openInventories = new HashMap<>();
+    private boolean destroyed;
 
     private ChestLootData(NBTTagCompound tag, Runnable markDirty) {
         id = tag.getUniqueId("Id");
@@ -193,6 +195,25 @@ public final class ChestLootData {
                 && !legacy.hasKey("BaselineIsCurrent");
     }
 
+    public void destroy(WorldServer world) {
+        if (destroyed) return;
+        destroyed = true;
+        RetiredLoot.get(world).add(id);
+        for (PersonalInventory inventory : new ArrayList<>(openInventories.values())) {
+            EntityPlayerMP viewer = inventory.session;
+            if (viewer != null && inventory.viewers > 0 && viewer.openContainer instanceof GuardedChestContainer) {
+                // Close through the normal cursor checkpoint path before retiring the slot records.
+                viewer.closeScreen();
+            }
+        }
+        openInventories.clear();
+        for (String key : new ArrayList<>(players.getKeySet())) players.removeTag(key);
+        for (EntityPlayerMP player : world.getMinecraftServer().getPlayerList().getPlayers()) {
+            PlayerCheckpoints.records(player, false).removeTag(id.toString());
+        }
+        markDirty.run();
+    }
+
     public IInventory open(WorldServer world, EntityPlayerMP player, ITextComponent title,
             Predicate<EntityPlayer> usable, Consumer<EntityPlayer> onOpen, Consumer<EntityPlayer> onClose) {
         if (generated) {
@@ -222,7 +243,8 @@ public final class ChestLootData {
 
     private void requireAccess(WorldServer world, EntityPlayerMP player, Predicate<EntityPlayer> usable) {
         if (world != player.getServerWorld() || player.isSpectator()
-                || !world.getMinecraftServer().isCallingFromMinecraftThread() || !usable.test(player)) {
+                || !world.getMinecraftServer().isCallingFromMinecraftThread() || !usable.test(player)
+                || RetiredLoot.get(world).contains(id)) {
             throw new IllegalStateException("Unavailable Lootr4RLCraft inventory");
         }
     }
@@ -234,6 +256,7 @@ public final class ChestLootData {
 
     private IInventory open(@Nullable EntityPlayerMP session, UUID playerId, ITextComponent title, Predicate<EntityPlayer> usable,
             Consumer<EntityPlayer> onOpen, Consumer<EntityPlayer> onClose, Consumer<IInventory> initialFill) {
+        if (destroyed) throw new IllegalStateException("Removed Lootr4RLCraft inventory");
         PersonalInventory current = openInventories.get(playerId);
         if (current != null && current.session == session) {
             return current;
@@ -347,7 +370,8 @@ public final class ChestLootData {
 
         @Override
         public boolean isUsableByPlayer(EntityPlayer player) {
-            return (session == null || player == session) && playerId.equals(player.getUniqueID()) && !player.isSpectator() && usable.test(player);
+            return !destroyed && (session == null || player == session) && playerId.equals(player.getUniqueID())
+                    && !player.isSpectator() && usable.test(player);
         }
 
         @Override

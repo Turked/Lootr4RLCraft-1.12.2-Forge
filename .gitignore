@@ -4,6 +4,7 @@
 /build/
 /logs/
 /run/
+/.run/
 /.idea/
 *.iml
 /.vscode/

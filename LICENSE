@@ -1,9 +1,14 @@
-Copyright (c) 2026 MechGaming
-All rights reserved.
+Lootr4RLCraft
+Copyright © 2026 MechGaming. All rights reserved.
 
-This notice applies to the original Lootr4RLCraft project material to the extent
-it is protected by copyright and owned by MechGaming. Third-party materials
-are subject to their respective licenses and notices.
+This repository is source-available for viewing only. No permission is
+granted to copy, redistribute, modify, reupload, publish, or include this mod
+or its assets in modpacks or derivative projects without explicit written
+permission from MechGaming.
 
-THE PROJECT IS PROVIDED AS IS, WITHOUT WARRANTY OF ANY KIND, TO THE EXTENT
-PERMITTED BY APPLICABLE LAW.
+This notice covers original Lootr4RLCraft code and content owned by MechGaming.
+It does not override applicable law, GitHub's platform terms, or the separate
+licenses of third-party materials. You may not misrepresent authorship.
+
+Unchanged third-party development-template notices are kept separately under
+docs/third-party/forge-mdk.

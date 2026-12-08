@@ -1,0 +1,106 @@
+def pack = file(findProperty('devClientRLCraft') ?:
+        new File(System.getProperty('user.home'), 'curseforge/minecraft/Instances/RLCraft'))
+def names = [
+        'AutoRegLib-1.3-32.jar',
+        'Quark-r1.6-179.jar',
+        'rustic-1.1.7.jar',
+        'Charm-1.12.2-1.4.1.jar',
+        'VariedCommodities_1.12.2-(31Mar23).jar',
+        'Locks-1.12.2-3.0.0.jar',
+        'jei_1.12.2-4.16.1.302.jar'
+]
+def installed = names.collect { new File(pack, "mods/${it}") }
+def mapped = file('run/client/mods')
+def remapper = file(findProperty('devClientRemapper') ?:
+        new File(gradle.gradleUserHomeDir, 'lootr4rlcraft/AutoRenamingTool-2.0.3-all.jar'))
+
+def prepare = tasks.register('mapDevelopmentClientMods') {
+    dependsOn 'createMcpToSrg', 'createSrgToMcp'
+    inputs.files(installed, remapper, {
+        tasks.getByName('createMcpToSrg').outputs.files + tasks.getByName('createSrgToMcp').outputs.files
+    }, sourceSets.main.compileClasspath)
+    outputs.files(names.collect { new File(mapped, it) })
+
+    doLast {
+        if (![remapper, *installed].every { it.isFile() }) {
+            throw new GradleException("Missing local development client inputs: ${[remapper, *installed].findAll { !it.isFile() }}")
+        }
+        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(remapper.bytes).encodeHex().toString()
+        if (digest != '43fcb978664ba04fc0b3b1b1a14eccabb4bc87b7a415e0eb8bdd1c2f12324321') {
+            throw new GradleException('Unexpected AutoRenamingTool binary.')
+        }
+        mapped.mkdirs()
+        def stage = file("$buildDir/development-client")
+        stage.mkdirs()
+        def mappings = tasks.getByName('createMcpToSrg').outputs.files.singleFile
+        def forge = sourceSets.main.compileClasspath.filter {
+            it.name.startsWith('forge-1.12.2-14.23.5.2860_mapped_') && it.name.endsWith('.jar')
+        }.singleFile
+        def forgeSrg = new File(stage, 'forge-srg.jar')
+        def remap = { File input, File output, List extra ->
+            new File(stage, "${output.name}.log").withOutputStream { log ->
+                javaexec {
+                    main = 'net.neoforged.art.Main'
+                    classpath = files(remapper)
+                    args(['--input', input, '--output', output, '--map', mappings, '--threads', '2'] + extra)
+                    standardOutput = log
+                    errorOutput = log
+                }
+            }
+        }
+        remap(forge, forgeSrg, [])
+        def libs = ([forgeSrg] + installed).collectMany { ['--lib', it] }
+        def atNames = [:]
+        tasks.getByName('createSrgToMcp').outputs.files.singleFile.eachLine { line ->
+            def parts = line.split(' ')
+            if (parts[0] == 'FD:') {
+                atNames[parts[1]] = parts[2].tokenize('/').last()
+            } else if (parts[0] == 'MD:') {
+                atNames[parts[1] + parts[2]] = parts[3].tokenize('/').last() + parts[4]
+            }
+        }
+        installed.each { input ->
+            def interim = new File(stage, input.name)
+            def output = new File(mapped, input.name)
+            remap(input, interim, ['--reverse'] + libs)
+            // ART maps the bytecode. Forge also needs MCP names in the bundled AT text.
+            new java.util.zip.ZipFile(interim).withCloseable { zip ->
+                new java.util.zip.ZipOutputStream(output.newOutputStream()).withCloseable { dest ->
+                    zip.entries().each { entry ->
+                        dest.putNextEntry(new java.util.zip.ZipEntry(entry.name))
+                        zip.getInputStream(entry).withCloseable { source ->
+                            if (entry.name.startsWith('META-INF/') && entry.name.endsWith('_at.cfg')) {
+                                def rules = source.getText('UTF-8').replaceAll(/(?m)^(\s*\S+[ \t]+)([\w.$]+)([ \t]+)([^\s#]+)/) {
+                                    all, access, owner, space, member ->
+                                    access + owner + space + atNames.getOrDefault(owner.replace('.', '/') + '/' + member, member)
+                                }
+                                dest.write(rules.getBytes('UTF-8'))
+                            } else {
+                                dest.write(source.bytes)
+                            }
+                        }
+                        dest.closeEntry()
+                    }
+                }
+            }
+        }
+    }
+}
+
+def clientModOutput = layout.buildDirectory.dir('development-client/mod')
+def stageClientMod = tasks.register('stageDevelopmentClientMod', Sync) {
+    from sourceSets.main.output
+    into clientModOutput
+}
+
+tasks.withType(JavaExec).configureEach {
+    if (name == 'runClient') {
+        dependsOn prepare, stageClientMod, 'createSrgToMcp'
+        jvmArgs '-Dmixin.env.remapRefMap=true',
+                "-Dmixin.env.refMapRemappingFile=${tasks.getByName('createSrgToMcp').outputs.files.singleFile}"
+        doFirst {
+            // Forge 1.12 reads a mod's assets from the same classpath root as its @Mod class.
+            classpath = files(clientModOutput, classpath.files - sourceSets.main.output.files)
+        }
+    }
+}

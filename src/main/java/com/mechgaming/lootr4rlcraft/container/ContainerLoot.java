@@ -376,6 +376,36 @@ public final class ContainerLoot {
         return record != null && record.authorized(player) && record.confirmEnrollment(player.getServerWorld());
     }
 
+    static boolean prepareDestruction(EntityPlayerMP player, BlockPos pos) {
+        WorldServer world = player.getServerWorld();
+        Record record = record(world, pos);
+        if (record == null || record.interacting || !record.authorized(player) || !record.confirmEnrollment(world)) {
+            return false;
+        }
+        List<Part> originalParts = new ArrayList<>(record.parts);
+        List<TileEntity> originalTiles = new ArrayList<>(originalParts.size());
+        for (Part part : originalParts) {
+            TileEntity tile = world.getTileEntity(part.pos);
+            // The native break may read its automation buffer, but must never roll a public loot table.
+            if (requireAdapter(tile).hasLootTable(tile)) return false;
+            originalTiles.add(tile);
+        }
+        IntentionalDestruction.afterBreak(() -> {
+            List<Part> removed = new ArrayList<>();
+            for (int i = 0; i < originalParts.size(); i++) {
+                Part part = originalParts.get(i);
+                if (!world.isBlockLoaded(part.pos)) return;
+                TileEntity current = world.getTileEntity(part.pos);
+                if (current != originalTiles.get(i)
+                        && !(isManaged(current) && record.id.equals(current.getTileData().getCompoundTag(MARKER).getUniqueId("Id")))) {
+                    removed.add(part);
+                }
+            }
+            removeDestroyedParts(world, record, removed);
+        });
+        return true;
+    }
+
     @Nullable
     public static Interaction prepareInteraction(EntityPlayerMP player, BlockPos pos) {
         Record record = record(player.getServerWorld(), pos);
@@ -649,7 +679,7 @@ public final class ContainerLoot {
                     }
                     InventoryHelper.dropInventoryItems(world, part.pos, buffer);
                     record.tag.setBoolean("MimicConsumed", true);
-                    removeDestroyedPart();
+                    removeDestroyedParts(world, record, Collections.singletonList(part));
                     return;
                 }
                 boolean consumed = !adapter.hasLootTable(tile);
@@ -679,26 +709,30 @@ public final class ContainerLoot {
             }
         }
 
-        private void removeDestroyedPart() {
-            NBTTagList stored = record.tag.getTagList("Parts", 10);
+    }
+
+    private static void removeDestroyedParts(WorldServer world, Record record, List<Part> removed) {
+        if (removed.isEmpty()) return;
+        BlockPos previousAnchor = BlockPos.fromLong(record.tag.getLong("Anchor"));
+        ContainerChunkData previousData = data(world, previousAnchor);
+        if (previousData.get(record.id) != record) return;
+        NBTTagList stored = record.tag.getTagList("Parts", 10);
+        for (Part part : removed) {
             int index = record.parts.indexOf(part);
+            if (index < 0) continue;
+            part.loot.destroy(world);
             stored.removeTag(index);
             record.parts.remove(index);
-            if (record.parts.isEmpty()) {
-                data(world, BlockPos.fromLong(record.tag.getLong("Anchor"))).remove(record.id);
-                return;
-            }
-            BlockPos previousAnchor = BlockPos.fromLong(record.tag.getLong("Anchor"));
-            BlockPos nextAnchor = record.parts.get(0).pos;
-            for (Part remaining : record.parts) {
-                data(world, remaining.pos).enrollmentChanged();
-            }
-            if (previousAnchor.equals(nextAnchor)) {
-                return;
-            }
-            ContainerChunkData previousData = data(world, previousAnchor);
-            ContainerChunkData nextData = data(world, nextAnchor);
-            Record survivor = record;
+        }
+        if (record.parts.isEmpty()) {
+            previousData.remove(record.id);
+            return;
+        }
+
+        BlockPos nextAnchor = record.parts.get(0).pos;
+        ContainerChunkData nextData = data(world, nextAnchor);
+        Record survivor = record;
+        if (!previousAnchor.equals(nextAnchor)) {
             if (previousData == nextData) {
                 record.tag.setLong("Anchor", nextAnchor.toLong());
             } else {
@@ -708,21 +742,18 @@ public final class ContainerLoot {
                 survivor = nextData.get(record.id);
             }
             for (Part remaining : record.parts) {
-                TileEntity survivingTile = world.getTileEntity(remaining.pos);
-                survivingTile.getTileData().getCompoundTag(MARKER).setLong("Anchor", nextAnchor.toLong());
-                survivingTile.markDirty();
+                TileEntity tile = world.getTileEntity(remaining.pos);
+                tile.getTileData().getCompoundTag(MARKER).setLong("Anchor", nextAnchor.toLong());
+                tile.markDirty();
             }
-            if (previousData != nextData) {
-                previousData.remove(record.id);
-            }
-            for (Part remaining : record.parts) {
-                PlayerChunkMapEntry watched = world.getPlayerChunkMap().getEntry(
-                        remaining.pos.getX() >> 4, remaining.pos.getZ() >> 4);
-                if (watched != null && survivor != null) {
-                    for (EntityPlayerMP viewer : watched.getWatchingPlayers()) {
-                        survivor.sync(viewer);
-                    }
-                }
+            if (previousData != nextData) previousData.remove(record.id);
+        }
+        for (Part remaining : record.parts) {
+            data(world, remaining.pos).enrollmentChanged();
+            PlayerChunkMapEntry watched = world.getPlayerChunkMap().getEntry(
+                    remaining.pos.getX() >> 4, remaining.pos.getZ() >> 4);
+            if (watched != null && survivor != null) {
+                for (EntityPlayerMP viewer : watched.getWatchingPlayers()) survivor.sync(viewer);
             }
         }
     }

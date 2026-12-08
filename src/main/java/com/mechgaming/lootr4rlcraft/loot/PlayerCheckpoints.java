@@ -50,7 +50,11 @@ public final class PlayerCheckpoints {
 
     @SubscribeEvent
     public void login(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.player instanceof EntityPlayerMP) restoreCursor((EntityPlayerMP) event.player);
+        if (event.player instanceof EntityPlayerMP) {
+            EntityPlayerMP player = (EntityPlayerMP) event.player;
+            RetiredLoot.get(player.getServerWorld()).prune(records(player, false));
+            restoreCursor(player);
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

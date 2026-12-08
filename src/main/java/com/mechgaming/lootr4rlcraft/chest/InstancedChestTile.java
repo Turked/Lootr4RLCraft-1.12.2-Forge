@@ -3,6 +3,7 @@ package com.mechgaming.lootr4rlcraft.chest;
 import com.mechgaming.lootr4rlcraft.Lootr4RLCraft;
 import com.mechgaming.lootr4rlcraft.Settings;
 import com.mechgaming.lootr4rlcraft.container.GuardedChestContainer;
+import com.mechgaming.lootr4rlcraft.container.IntentionalDestruction;
 import com.mechgaming.lootr4rlcraft.loot.ChestLootData;
 import com.mechgaming.lootr4rlcraft.network.ChestViews;
 import java.util.ArrayList;
@@ -27,6 +28,7 @@ import net.minecraft.inventory.InventoryHelper;
 import net.minecraft.inventory.ItemStackHelper;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.server.management.PlayerChunkMapEntry;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.util.EnumFacing;
@@ -212,6 +214,38 @@ public final class InstancedChestTile extends TileEntityChest {
         return isPaired() ? BlockPos.fromLong(saved.getLong("Partner")) : null;
     }
 
+    void prepareDestruction(WorldServer originalWorld) {
+        BlockPos broken = pos.toImmutable();
+        IntentionalDestruction.afterBreak(() -> {
+            if (!originalWorld.isBlockLoaded(broken)) return;
+            TileEntity current = originalWorld.getTileEntity(broken);
+            if (current != this && !(current instanceof InstancedChestTile && loot != null
+                    && ((InstancedChestTile) current).loot != null
+                    && loot.getId().equals(((InstancedChestTile) current).loot.getId()))) {
+                retireLoot(originalWorld);
+                InstancedChestTile survivor = unlinkPartner();
+                if (survivor != null) {
+                    BlockPos remaining = survivor.getPos();
+                    PlayerChunkMapEntry watched = originalWorld.getPlayerChunkMap().getEntry(
+                            remaining.getX() >> 4, remaining.getZ() >> 4);
+                    if (watched != null) {
+                        for (EntityPlayerMP viewer : watched.getWatchingPlayers()) {
+                            ChestViews.send(viewer, remaining, survivor.hasOpened(viewer));
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    private void retireLoot(WorldServer world) {
+        if (loot != null) {
+            loot.destroy(world);
+            saved.removeTag(ChestLootData.KEY);
+            loot = null;
+        }
+    }
+
     /** Finishes a captured native Mimic replacement once, preserving its original physical chest drops. */
     void finishMimicReplacement(EntityPlayerMP player) {
         if (world == null || !world.isBlockLoaded(pos) || !world.isAirBlock(pos)
@@ -231,19 +265,20 @@ public final class InstancedChestTile extends TileEntityChest {
         } catch (RuntimeException failure) {
             Lootr4RLCraft.LOGGER.error("Could not release original chest loot after native Mimic replacement at {}", pos, failure);
         } finally {
-            unlinkMimicPartner();
+            if (world instanceof WorldServer) retireLoot((WorldServer) world);
+            unlinkPartner();
         }
     }
 
-    private void unlinkMimicPartner() {
+    @Nullable
+    private InstancedChestTile unlinkPartner() {
         BlockPos partnerPos = partnerPosition();
-        if (partnerPos == null || world == null || !world.isBlockLoaded(pos) || !world.isBlockLoaded(partnerPos)
-                || !world.isAirBlock(pos)) {
-            return;
+        if (partnerPos == null || world == null || !world.isBlockLoaded(partnerPos)) {
+            return null;
         }
         TileEntity other = world.getTileEntity(partnerPos);
         if (!(other instanceof InstancedChestTile)) {
-            return;
+            return null;
         }
         InstancedChestTile survivor = (InstancedChestTile) other;
         if (survivor.saved.hasKey("Partner", NBT.TAG_LONG)
@@ -253,7 +288,9 @@ public final class InstancedChestTile extends TileEntityChest {
             survivor.saved.removeTag("PairIdMost");
             survivor.saved.removeTag("PairIdLeast");
             survivor.markDirty();
+            return survivor;
         }
+        return null;
     }
 
     private boolean validSelf() {
