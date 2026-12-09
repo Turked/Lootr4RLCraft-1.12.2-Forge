@@ -30,12 +30,17 @@ public final class LootrCommand extends CommandBase {
 
     @Override
     public String getName() {
-        return "lootr4rlcraft";
+        return "rloot";
+    }
+
+    @Override
+    public List<String> getAliases() {
+        return Collections.singletonList("lootr4rlcraft");
     }
 
     @Override
     public String getUsage(ICommandSender sender) {
-        return "/lootr4rlcraft <inspect|convert|convert-fixed> [x y z | cart-uuid]";
+        return "/rloot <inspect|convert|convert-fixed> [x y z | cart-uuid]";
     }
 
     @Override
@@ -49,7 +54,7 @@ public final class LootrCommand extends CommandBase {
             throw new WrongUsageException(getUsage(sender));
         }
         if (!(sender.getEntityWorld() instanceof WorldServer)) {
-            throw new CommandException("Lootr4RLCraft commands require a server world.");
+            throw new CommandException("RLoot commands require a server world.");
         }
         WorldServer world = (WorldServer) sender.getEntityWorld();
         if ("inspect".equals(args[0]) ? !Settings.allowInspect

@@ -111,7 +111,7 @@ public final class InstancedChestTile extends TileEntityChest {
 
     @Override
     public ITextComponent getDisplayName() {
-        return new TextComponentString("lootr");
+        return new TextComponentString("RLoot");
     }
 
     @Override

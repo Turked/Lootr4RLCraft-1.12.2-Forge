@@ -52,7 +52,7 @@ import net.minecraftforge.fml.common.Loader;
 public final class ContainerLoot {
     public static final String MARKER = "lootr4rlcraft:container";
     private static final String PENDING = "lootr4rlcraft:pending_registration";
-    private static final ITextComponent TITLE = new TextComponentString("lootr");
+    private static final ITextComponent TITLE = new TextComponentString("RLoot");
 
     private ContainerLoot() {}
 
@@ -146,7 +146,7 @@ public final class ContainerLoot {
         if (isManaged(tile)) {
             Record record = record(world, pos);
             return prefix + (record == null ? "Private loot data is unavailable in the currently loaded chunks."
-                    : "Managed lootr inventory with " + record.parts.size() + " part(s), "
+                    : "Managed RLoot inventory with " + record.parts.size() + " part(s), "
                             + record.size() + " private slots and an independent native automation buffer.");
         }
         try {
@@ -169,7 +169,7 @@ public final class ContainerLoot {
         }
         register(world, tiles);
         return "Converted " + tiles.size() + " container part(s) at " + pos.getX() + " " + pos.getY() + " "
-                + pos.getZ() + " to private lootr inventories.";
+                + pos.getZ() + " to private RLoot inventories.";
     }
 
     private static List<TileEntity> originals(WorldServer world, BlockPos pos, boolean requireLocksReady) {
@@ -333,7 +333,7 @@ public final class ContainerLoot {
         Record record = record(world, pos);
         if (record == null || record.interacting || !record.canOpen(player) || !record.confirmEnrollment(world)) {
             Settings.debug("Denied private open at {} for player {} (locked, busy or unavailable)", pos, player.getUniqueID());
-            player.sendStatusMessage(new TextComponentString("This lootr inventory is unavailable or locked."), true);
+            player.sendStatusMessage(new TextComponentString("This RLoot inventory is unavailable or locked."), true);
             return false;
         }
         try {
@@ -795,7 +795,7 @@ public final class ContainerLoot {
         private final int size;
 
         private PrivateMenu(Record record, List<IInventory> inventories, EntityPlayerMP owner) {
-            super("lootr", new EmptyLockable(), null);
+            super("RLoot", new EmptyLockable(), null);
             this.record = record;
             this.inventories = inventories;
             this.owner = owner;
@@ -830,7 +830,7 @@ public final class ContainerLoot {
         }
 
         @Override public int getSizeInventory() { return size; }
-        @Override public String getName() { return "lootr"; }
+        @Override public String getName() { return "RLoot"; }
         @Override public boolean hasCustomName() { return true; }
         @Override public ITextComponent getDisplayName() { return TITLE; }
         @Override public boolean isLocked() { return false; }
@@ -917,7 +917,7 @@ public final class ContainerLoot {
     }
 
     private static final class EmptyLockable extends InventoryBasic implements ILockableContainer {
-        private EmptyLockable() { super("lootr", true, 0); }
+        private EmptyLockable() { super("RLoot", true, 0); }
         @Override public boolean isLocked() { return false; }
         @Override public LockCode getLockCode() { return LockCode.EMPTY_CODE; }
         @Override public void setLockCode(LockCode code) {}

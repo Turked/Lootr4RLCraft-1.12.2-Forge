@@ -1,6 +1,6 @@
 message.lootr4rlcraft.unavailable=This private loot chest cannot be opened right now.
-message.lootr4rlcraft.destroy=Destroying this Lootr container will permanently remove its instanced loot for all players. If you are sure, sneak while breaking it.
-container.lootr4rlcraft.chest=lootr
-container.lootr4rlcraft.double_chest=lootr
-hud.lootr4rlcraft.unopened=Lootr · Unopened
-hud.lootr4rlcraft.opened=Lootr · Opened
+message.lootr4rlcraft.destroy=Destroying this RLoot container will permanently remove its instanced loot for all players. If you are sure, sneak while breaking it.
+container.lootr4rlcraft.chest=RLoot
+container.lootr4rlcraft.double_chest=RLoot
+hud.lootr4rlcraft.unopened=RLoot · Unopened
+hud.lootr4rlcraft.opened=RLoot · Opened

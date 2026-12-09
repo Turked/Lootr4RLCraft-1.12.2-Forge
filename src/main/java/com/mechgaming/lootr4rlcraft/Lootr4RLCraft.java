@@ -19,7 +19,7 @@ import net.minecraftforge.fml.common.registry.GameRegistry;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-@Mod(modid = Lootr4RLCraft.ID, name = "Lootr4RLCraft", version = "1.0", useMetadata = true,
+@Mod(modid = Lootr4RLCraft.ID, name = "RLoot", version = "1.0", useMetadata = true,
         acceptedMinecraftVersions = "[1.12.2]", dependencies = "required-after:forge@[14.23.5.2860,)")
 public final class Lootr4RLCraft {
     public static final String ID = "lootr4rlcraft";

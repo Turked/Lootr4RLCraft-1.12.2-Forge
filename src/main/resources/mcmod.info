@@ -1,11 +1,11 @@
 [
   {
     "modid": "lootr4rlcraft",
-    "name": "Lootr4RLCraft",
-    "description": "Separate loot inventories for players exploring structures together.",
+    "name": "RLoot",
+    "description": "Instanced, per-player loot inventories for RLCraft chests, barrels, crates, and other supported storage.",
     "version": "${version}",
     "mcversion": "1.12.2",
     "authorList": ["MechGaming"],
-    "credits": "Unofficial Minecraft mod by MechGaming. Unaffiliated with and unapproved by Mojang, Microsoft, and the creators of Lootr and RLCraft."
+    "credits": "Unofficial Minecraft mod by MechGaming. Unaffiliated with and unapproved by Mojang, Microsoft, and the creators of RLCraft."
   }
 ]

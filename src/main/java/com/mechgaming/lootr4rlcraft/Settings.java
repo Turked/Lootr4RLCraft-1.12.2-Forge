@@ -46,10 +46,10 @@ public final class Settings {
         compactCheckpoints = config.getBoolean("compactIdenticalCheckpoints", "storage", true,
                 "Keep one copy when a container recovery baseline equals its latest slots. Player allocations are retained.");
         privateLootEnabled = config.getBoolean("enablePrivateLoot", "loot", true,
-                "Enable registration and player access. Disabling suspends private menus and preserves saved contents.");
+                "Enable RLoot registration and player access to instanced loot. Disabling suspends private menus and preserves saved contents.");
         allowManualConversion = config.getBoolean("allowOperatorConversion", "migration", true,
                 "Permit individual operator-selected conversions. Existing chunks are never bulk migrated.");
-        allowInspect = config.getBoolean("allowInspect", "diagnostics", true, "Enable the operator inspect command.");
+        allowInspect = config.getBoolean("allowInspect", "diagnostics", true, "Enable the /rloot inspect operator command.");
         debugLogging = config.getBoolean("debugLogging", "diagnostics", false,
                 "Log registration decisions, record access, and indicator synchronization.");
         String[] builtIn = {"native", "charm", "storage", "cart"};
@@ -69,7 +69,7 @@ public final class Settings {
                 "Also register vanilla trapped chests during world generation.");
         generatedFixedChests = config.getBoolean("generatedFixedChests", "loot", true,
                 "Preserve fixed contents separately for each player when a generated inventory has items and no retained loot table. Existing chunks are unchanged.");
-        indicators = config.getBoolean("indicators", "visuals", true, "Draw player-specific loot indicators.");
+        indicators = config.getBoolean("indicators", "visuals", true, "Draw RLoot indicators for each player's loot.");
         proceduralWorldIndicators = config.getBoolean("proceduralWorldIndicators", "visuals", false,
                 "Draw the original world geometry on this client. The targeted status label remains controlled by indicators.");
         unopenedColor = config.getInt("unopenedColor", "visuals", 0xF2BB4B, 0, 0xFFFFFF,

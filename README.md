@@ -1,6 +1,6 @@
-# Lootr4RLCraft
+# RLoot
 
-Lootr4RLCraft gives each player a private loot inventory when they open a supported container in a generated structure. It is an independent, unofficial implementation by **MechGaming**, inspired by the original [Lootr mod](https://www.curseforge.com/minecraft/mc-mods/lootr). This project is unaffiliated with the creators of Lootr and RLCraft. It is an unofficial Minecraft mod and is unaffiliated with and unapproved by Mojang or Microsoft.
+RLoot is an independent Minecraft mod by **MechGaming** that provides instanced, per-player loot inventories for RLCraft. Players opening the same supported chest, barrel, crate, cabinet, or other storage container in a generated structure each get their own loot. RLoot is unaffiliated with the creators of RLCraft, Mojang, and Microsoft.
 
 ## Features
 
@@ -20,12 +20,12 @@ Lootr4RLCraft gives each player a private loot inventory when they open a suppor
 
 ## Compatibility and installation
 
-Lootr4RLCraft 1.0 targets **RLCraft 2.9.3** on **Minecraft Java Edition 1.12.2**, with **Forge 14.23.5.2860** and **Java 8**. The original Lootr mod is not required. Optional container integrations apply when their respective mods are installed.
+RLoot 1.0 targets **RLCraft 2.9.3** on **Minecraft Java Edition 1.12.2**, with **Forge 14.23.5.2860** and **Java 8**. Optional container integrations apply when their respective mods are installed.
 
 1. Stop the game and any dedicated server. Back up the world and its player data before upgrading an existing installation.
-2. Place an authorized copy of `Lootr4RLCraft-1.0.jar` in the instance's `mods` folder. Remove any older Lootr4RLCraft JAR from that folder.
+2. Remove the previous release from the instance's `mods` folder, then add an authorized copy of `RLoot-1.0.jar`.
 3. On multiplayer servers, install the same version on the server and each connecting client.
 
-Server operators can use `/lootr4rlcraft inspect`, `/lootr4rlcraft convert`, and `/lootr4rlcraft convert-fixed` on supported containers. Use `convert` when the native loot table is retained and `convert-fixed` to use the existing contents as the template.
+Server operators can use `/rloot inspect`, `/rloot convert`, and `/rloot convert-fixed` on supported containers. Use `convert` when the native loot table is retained and `convert-fixed` to use the existing contents as the template.
 
 See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).

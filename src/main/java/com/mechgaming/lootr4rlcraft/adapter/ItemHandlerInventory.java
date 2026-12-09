@@ -156,7 +156,7 @@ final class ItemHandlerInventory implements IInventory {
 
     @Override
     public String getName() {
-        return "lootr";
+        return "RLoot";
     }
 
     @Override

@@ -9,7 +9,7 @@ import static java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import static java.nio.file.StandardOpenOption.WRITE
 
-class LootrInstaller {
+class RLootInstaller {
     static String digest(Path file) {
         def hash = MessageDigest.getInstance('SHA-256')
         file.toFile().withInputStream { input ->
@@ -28,9 +28,9 @@ class LootrInstaller {
             if (!(records instanceof List) || records*.modid != ['lootr4rlcraft']) {
                 throw new IOException("Unrecognized mod metadata in ${path}")
             }
-            if (version != null && (records[0].version != version || records[0].mcversion != '1.12.2' ||
+            if (version != null && (records[0].name != 'RLoot' || records[0].version != version || records[0].mcversion != '1.12.2' ||
                     !zip.getEntry('com/mechgaming/lootr4rlcraft/Lootr4RLCraft.class'))) {
-                throw new IOException("Expected Lootr4RLCraft ${version} for Minecraft 1.12.2 in ${path}")
+                throw new IOException("Expected RLoot ${version} for Minecraft 1.12.2 in ${path}")
             }
         }
     }
@@ -44,7 +44,7 @@ class LootrInstaller {
     static void install(File source, String version, File profile, String expectedHash = null, Closure report) {
         Path mods = profile.toPath().resolve('mods')
         if (!Files.isDirectory(mods)) throw new IOException("Mods folder not found: ${mods}")
-        if (source.name != "Lootr4RLCraft-${version}.jar") throw new IOException("Unexpected candidate name: ${source}")
+        if (source.name != "RLoot-${version}.jar") throw new IOException("Unexpected candidate name: ${source}")
         Path target = mods.resolve(source.name)
         Path backups = profile.toPath().resolve('lootr4rlcraft-backups')
         validate(source.toPath(), version)
@@ -55,12 +55,12 @@ class LootrInstaller {
         Files.createDirectories(backups)
         new RandomAccessFile(backups.resolve('deploy.lock').toFile(), 'rw').withCloseable { handle ->
             def lock = handle.channel.tryLock()
-            if (lock == null) throw new IOException('Another Lootr4RLCraft installation is in progress.')
+            if (lock == null) throw new IOException('Another RLoot installation is in progress.')
             try {
                 def existing = [:]
                 Files.newDirectoryStream(mods).withCloseable { entries ->
                     entries.each { path ->
-                        if (path.fileName.toString() ==~ /(?i)lootr4rlcraft(?:-.*)?\.jar/) {
+                        if (path.fileName.toString() ==~ /(?i)(?:rloot|lootr4rlcraft)(?:-.*)?\.jar/) {
                             validate(path)
                             existing[path] = digest(path)
                         }
@@ -128,4 +128,4 @@ class LootrInstaller {
     }
 }
 
-ext.installLootrJar = LootrInstaller.&install
+ext.installRLootJar = RLootInstaller.&install

@@ -33,7 +33,7 @@ public final class ChestRegistration {
                 + ". Automatic new-chest registration " + (Settings.registerNewChests ? "enabled" : "disabled") + ". ";
         if (tile instanceof InstancedChestTile) {
             InstancedChestTile managed = (InstancedChestTile) tile;
-            return details + "Managed " + (managed.isPaired() ? "double" : "single") + " Lootr4RLCraft chest, "
+            return details + "Managed " + (managed.isPaired() ? "double" : "single") + " RLoot chest, "
                     + (managed.isFixed() ? "fixed template" : "original loot table")
                     + ", " + (managed.canDisplay() ? "valid identity" : "missing or mismatched partner/identity") + ".";
         }
@@ -62,7 +62,7 @@ public final class ChestRegistration {
         }
         replace(world, originals);
         return "Converted " + (originals.size() == 2 ? "double" : "single") + " chest at "
-                + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " into a Lootr4RLCraft inventory"
+                + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " into an RLoot inventory"
                 + (fixed ? " using its current fixed contents." : " using its original loot behavior.");
     }
 

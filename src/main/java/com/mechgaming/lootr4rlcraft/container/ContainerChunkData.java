@@ -49,7 +49,7 @@ public final class ContainerChunkData {
                     public void readNBT(Capability<ContainerChunkData> capability, ContainerChunkData instance,
                             EnumFacing side, NBTBase nbt) {
                         if (!(nbt instanceof NBTTagCompound)) {
-                            throw new IllegalArgumentException("Invalid Lootr4RLCraft chunk data");
+                            throw new IllegalArgumentException("Invalid RLoot chunk data");
                         }
                         instance.read((NBTTagCompound) nbt);
                     }
@@ -77,7 +77,7 @@ public final class ContainerChunkData {
 
     private void checkVersion() {
         if (saved.getInteger("Version") != 1 || !saved.hasKey("Containers", 10)) {
-            throw new IllegalStateException("Unsupported Lootr4RLCraft chunk storage version");
+            throw new IllegalStateException("Unsupported RLoot chunk storage version");
         }
     }
 

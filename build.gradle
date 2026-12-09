@@ -12,7 +12,7 @@ apply plugin: 'net.minecraftforge.gradle'
 
 group = 'com.mechgaming.lootr4rlcraft'
 version = '1.0'
-archivesBaseName = 'Lootr4RLCraft'
+archivesBaseName = 'RLoot'
 sourceCompatibility = targetCompatibility = JavaVersion.VERSION_1_8
 
 minecraft {
@@ -54,14 +54,14 @@ apply from: 'gradle/deployment.gradle'
 
 tasks.register('pushToModpack') {
     group = 'deployment'
-    description = 'Build and install Lootr4RLCraft into the local RLCraft profile.'
+    description = 'Build and install RLoot into the local RLCraft profile.'
     dependsOn 'build', 'reobfJar'
 
     doLast {
         def profilePath = project.findProperty('modpackDir') ?:
                 new File(System.getProperty('user.home'), 'curseforge/minecraft/Instances/RLCraft')
         def candidate = tasks.named('jar').get().archiveFile.get().asFile
-        project.ext.installLootrJar(candidate, project.version.toString(), project.file(profilePath),
+        project.ext.installRLootJar(candidate, project.version.toString(), project.file(profilePath),
                 project.findProperty('expectedModSha256')?.toString()) { message ->
             logger.lifecycle(message)
         }

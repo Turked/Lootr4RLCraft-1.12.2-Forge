@@ -18,6 +18,6 @@ The project compiles against Minecraft Java Edition 1.12.2 and Minecraft Forge 1
 
 The artwork overlays contain MechGaming's painted markings. Native art and models remain in the user's installation. The client composites installed resources and overlays in memory. The release contains the overlays only. The matching optional native resources are from Quark r1.6-179 by Vazkii and wiiv, Rustic 1.1.7 by the-realest-stu and contributors, Charm 1.4.1 by Sven Hjól and contributors, and Varied Commodities 31Mar23 by Noppes. [Quark](https://www.curseforge.com/minecraft/mc-mods/quark/files/2924091) · [Rustic](https://www.curseforge.com/minecraft/mc-mods/rustic/files/3107974) · [Charm](https://www.curseforge.com/minecraft/mc-mods/charm/files/3146596) · [Varied Commodities](https://www.curseforge.com/minecraft/mc-mods/varied-commodities/files/4466956)
 
-Lootr4RLCraft is an independent project by MechGaming. The creators of Lootr, RLCraft and Minecraft are unaffiliated with this project. Product names identify the projects and environments they refer to.
+RLoot is an independent project by MechGaming. The creators of Lootr, RLCraft and Minecraft are unaffiliated with this project. Product names identify the projects and environments they refer to.
 
 The unchanged Forge 1.12.2-14.23.5.2860 MDK notices are preserved under [docs/third-party/forge-mdk](docs/third-party/forge-mdk). The Gradle wrapper notices remain under [LICENSES](LICENSES).

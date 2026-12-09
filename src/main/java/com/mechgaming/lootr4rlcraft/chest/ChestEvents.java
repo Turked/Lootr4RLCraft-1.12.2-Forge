@@ -171,7 +171,7 @@ public final class ChestEvents implements IWorldGenerator {
             event.setUseBlock(Event.Result.DENY);
             event.setCancellationResult(EnumActionResult.FAIL);
             event.setCanceled(true);
-            event.getEntityPlayer().sendStatusMessage(new TextComponentString("Lootr chest is waiting for Locks to finish generating."), true);
+            event.getEntityPlayer().sendStatusMessage(new TextComponentString("RLoot chest is waiting for Locks to finish generating."), true);
             return;
         }
         InstancedChestTile tile = managed(event.getWorld(), event.getPos());

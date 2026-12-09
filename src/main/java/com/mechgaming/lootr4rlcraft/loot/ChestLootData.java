@@ -84,7 +84,7 @@ public final class ChestLootData {
                 || !tag.hasKey("LootTableSeed", NBT.TAG_LONG)
                 || !validSize(tag.getInteger("Size"))
                 || !tag.hasKey("Players", NBT.TAG_COMPOUND)) {
-            throw new IllegalStateException("Invalid or unsupported Lootr4RLCraft container data");
+            throw new IllegalStateException("Invalid or unsupported RLoot container data");
         }
         return new ChestLootData(tag, markDirty);
     }
@@ -245,7 +245,7 @@ public final class ChestLootData {
         if (world != player.getServerWorld() || player.isSpectator()
                 || !world.getMinecraftServer().isCallingFromMinecraftThread() || !usable.test(player)
                 || RetiredLoot.get(world).contains(id)) {
-            throw new IllegalStateException("Unavailable Lootr4RLCraft inventory");
+            throw new IllegalStateException("Unavailable RLoot inventory");
         }
     }
 
@@ -256,7 +256,7 @@ public final class ChestLootData {
 
     private IInventory open(@Nullable EntityPlayerMP session, UUID playerId, ITextComponent title, Predicate<EntityPlayer> usable,
             Consumer<EntityPlayer> onOpen, Consumer<EntityPlayer> onClose, Consumer<IInventory> initialFill) {
-        if (destroyed) throw new IllegalStateException("Removed Lootr4RLCraft inventory");
+        if (destroyed) throw new IllegalStateException("Removed RLoot inventory");
         PersonalInventory current = openInventories.get(playerId);
         if (current != null && current.session == session) {
             return current;
@@ -265,7 +265,7 @@ public final class ChestLootData {
         String key = playerId.toString();
         PersonalInventory inventory = new PersonalInventory(session, playerId, title, usable, onOpen, onClose);
         if (players.hasKey(key) && !players.hasKey(key, NBT.TAG_COMPOUND)) {
-            throw new IllegalStateException("Invalid Lootr4RLCraft player inventory for " + playerId);
+            throw new IllegalStateException("Invalid RLoot player inventory for " + playerId);
         }
         NBTTagCompound mirror = players.getCompoundTag(key);
         NBTTagCompound baseline = mirror.hasKey("CheckpointBase") ? mirror.getCompoundTag("CheckpointBase") : mirror;
@@ -277,7 +277,7 @@ public final class ChestLootData {
         }
         if (players.hasKey(key) || checkpoints != null && checkpoints.hasKey(containerKey)) {
             if (!saved.hasKey("Items", NBT.TAG_LIST)) {
-                throw new IllegalStateException("Missing Lootr4RLCraft item list for " + playerId);
+                throw new IllegalStateException("Missing RLoot item list for " + playerId);
             }
             NonNullList<ItemStack> contents = NonNullList.withSize(size, ItemStack.EMPTY);
             ItemStackHelper.loadAllItems(saved.copy(), contents);
